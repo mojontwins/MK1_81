@@ -1,0 +1,10 @@
+# Made by comp.bat / comp.sh
+src/dev/*.bin
+src/dev/*.map
+src/dev/*.err
+src/dev/zcc_opt.def
+src/dev/system/linux/
+__pycache__/
+tools/emu/zx81
+# Never commit the ZX81 ROM
+*.rom
