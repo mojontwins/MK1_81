@@ -37,6 +37,10 @@ unsigned int hud_adr;
 		// ----------------------------------------------------------------------------
 		// Display handler. It does the work of ROM 0x0229-0x028F, plus isrc ++.
 		// Entered through IX, never called. VS_PAD makes vsync 1247 T, as in the ROM.
+		//
+		// Vsync also has to end when it does in the ROM, just after a hsync. The ULA counts
+		// hsyncs from there to know which line of the characters it shows. If it ends just
+		// before, there is one more, and every character has its first line at the bottom.
 
 		defc VS_PAD  = 38
 
@@ -45,6 +49,10 @@ unsigned int hud_adr;
 		dec  hl
 		set  7, h
 		ld   (FRAMES), hl
+		ld   b, 2                            // 32 T
+	.disp_wait
+		djnz disp_wait
+		nop
 		call 0x02BB                          // KEYBOARD. Starts vsync
 		ld   (LAST_K), hl
 		ld   b, VS_PAD

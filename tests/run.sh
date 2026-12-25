@@ -23,6 +23,12 @@ for g in src games/*; do
 	echo "Building $g"
 	$g/comp.sh > /tmp/mk81_build.txt 2>&1 || { cat /tmp/mk81_build.txt; exit 1; }
 	grep " free" /tmp/mk81_build.txt
+
+	# Every character has to start with its first line. It depends on when vsync ends
+	for hz in "" -ntsc; do
+		$T/zx81 "$rom" $g/game.p 600 -k 120-126:M -k 200-500:PM -s 90:/tmp/mk81.pgm -s 180:/tmp/mk81.pgm -s 400:/tmp/mk81.pgm $hz > /tmp/mk81_shots.txt
+		[ $(grep -c "192 picture lines, the first one is line 0 of its characters" /tmp/mk81_shots.txt) = 3 ] || { cat /tmp/mk81_shots.txt; exit 1; }
+	done
 done
 
 tests/test_core.py "$rom"

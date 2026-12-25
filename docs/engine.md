@@ -36,6 +36,7 @@ Entering a room takes about 9 frames at 50 Hz.
 - Do not use `IX`, `IY`, `AF'`, `I` or `R`, and do not move data with `PUSH`, `POP` or `SP`. The display needs them.
 - Never put a character code with bit 6 set in the room buffer: the ZX81 executes it. The converters reject them.
 - `HALT` waits for one scanline, not for a frame. Use `zx81_wait (frames)`.
+- Do not change how long `_disp_top` takes. Vsync has to end when it does in the ROM, or the characters are shown one line off.
 
 ## Units
 
