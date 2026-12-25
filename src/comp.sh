@@ -17,7 +17,9 @@ MAP_W=$(value MAP_W); MAP_H=$(value MAP_H); ROOM_H=$(value ROOM_H)
 echo "Converting assets"
 $PY ../utils/ts81.py ../gfx/tiles.txt tileset.bin
 $PY ../utils/ts81.py ../gfx/sprites.txt spriteset.bin
-$PY ../utils/map81.py ../map/mapa.txt map.bin $MAP_W,$MAP_H $ROOM_H
+$PY ../utils/rooms81.py ../map/mapa.txt ../enems/enems.txt rooms.bin rooms.h $MAP_W,$MAP_H $ROOM_H
+$PY ../utils/scr81.py ../gfx/title.txt title.bin
+$PY ../utils/scr81.py ../gfx/ending.txt ending.bin
 
 echo "Compiling"
 mkdir -p system/linux

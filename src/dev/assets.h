@@ -3,13 +3,19 @@
 
 extern unsigned char tileset [0];       // 32 tiles, 16 codes each
 extern unsigned char spriteset [0];     // 4x4 cells, 16 codes each
-extern unsigned char mapa [0];          // Index, then rooms in RLE53
+extern unsigned char rooms [0];         // Packed by rooms81.py: map, enemies, hotspots
+extern unsigned char scr_title [0];     // Full screens, packed by scr81.py
+extern unsigned char scr_ending [0];
 
 #asm
 	._tileset
 		BINARY "tileset.bin"
 	._spriteset
 		BINARY "spriteset.bin"
-	._mapa
-		BINARY "map.bin"
+	._rooms
+		BINARY "rooms.bin"
+	._scr_title
+		BINARY "title.bin"
+	._scr_ending
+		BINARY "ending.bin"
 #endasm

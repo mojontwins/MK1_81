@@ -19,10 +19,13 @@ The main loop calls it first and runs the game logic afterwards. Logic may take 
 |---|---|
 | Free per frame, 50 Hz | 17,390 |
 | Free per frame, 60 Hz | 9,530 |
-| `zx81_update`, player and HUD | 3,596 |
-| `zx81_update`, 4 sprites, HUD and 2 tile changes | 9,326 |
+| `zx81_update`, most in a game of the demo | 7,270 |
+| `zx81_update`, 4 sprites, HUD and 2 tile changes | 9,482 |
+| Logic, player and 3 enemies | about 18,000 |
 
-The last case only just fits at 60 Hz. More work per step needs a faster `zx81_update`, or will flicker there.
+With `STEP_FRAMES` 3, all of it fits at 50 and 60 Hz. At 60 Hz drawing has no room left: more work per step will flicker there.
+
+Entering a room takes about 9 frames at 50 Hz.
 
 ### Rules
 
@@ -40,7 +43,7 @@ The last case only just fits at 60 Hz. More work per step needs a faster `zx81_u
 | `player.x`, `player.y`, speeds | 64 units = 1 cell |
 | Step | `STEP_FRAMES` pictures. 3 is 17 steps per second at 50 Hz |
 
-The player is 4 x 4 cells and collides with a box two cells wide in its centre. Speeds must stay below 256, one tile per step.
+The player is 4 x 4 cells and collides with a box two cells wide in its centre. Speeds must stay below 256, one tile per step. Enemies hurt when they are two cells away or less, on both axes.
 
 With the default values, the highest jump is 9 cells: two tiles and a bit.
 
@@ -50,20 +53,47 @@ With the default values, the highest jump is 9 cells: two tiles and a bit.
 
 `gfx/tiles.txt` and `gfx/sprites.txt` hold character codes in hexadecimal, 4 rows of 8 digits per tile. Tiles can sit side by side. `ts81.py` also takes PNG files, 32 x 32 pixels per tile, where each 8 x 8 cell must be a ZX81 character. Block graphics always work. Letters and symbols need a ROM: `ts81.py tiles.png tileset.bin rom=zx81.rom`.
 
-Up to 32 tiles. Spriteset cells:
+Full screens, `gfx/title.txt` and `gfx/ending.txt`, are 24 rows of 32 characters. `scr81.py` also takes a 256 x 192 PNG.
 
-| Cell | Player |
+Up to 32 tiles. Keep those of the map in 0 to 15: it packs better.
+
+| Tile | |
 |---|---|
-| 0, 1, 2 | Walking right |
+| 0 | Background. An open lock becomes this |
+| 14 | Reserved for the pushable box |
+| 15 | Lock |
+| 16, 17, 18 | Refill, object, key |
+
+| Spriteset cell | |
+|---|---|
+| 0, 1, 2 | Player walking right |
 | 3 | In the air, right |
 | 4, 5, 6 | Walking left |
 | 7 | In the air, left |
+| 8 and 9, 10 and 11, 12 and 13 | Enemies type 1, 2 and 3 |
+| 14 and 15 | Type 4, the platform |
+| 16 | Enemy killed |
 
 ### Map
 
-`map/mapa.txt` has one character per tile, 0-9 and A-V for 0 to 31. `map81.py` also takes raw `.map` files from Mappy. The format is that of MK1's `rle53map_sp.exe`, except that rooms with only tile 0 are stored like the rest.
+`map/mapa.txt` has one character per tile, 0-9 and A-V for 0 to 31. Raw `.map` files from Mappy work too. One lock per room at most.
 
 A room without floor drops the player into the room below. In the bottom row of rooms, the lower edge is solid.
+
+### Enemies and hotspots
+
+`enems/enems.txt`, or an `.ene` file from Ponedor. Change the name in `comp.bat` or `comp.sh`.
+
+    room 1
+        object 2 5
+        enemy 3 1 7 4 7 2
+
+That is an object at tile 2, 5, and an enemy of type 3 which starts at 1, 7, goes to 4, 7 and back, and takes 2 steps per cell. Steps are 1, 2 or 4.
+
+- Three enemies and one hotspot per room.
+- Enemies move along one axis. Types 1 to 3 hurt. Type 4 is a platform, and should not go above row 1.
+- They ignore the map.
+- A room starts again when the player enters, but dead enemies, hotspots and open locks are remembered in `room_flags`.
 
 ### Behaviours
 
@@ -84,7 +114,7 @@ Program and variables grow from 16514. The stack (`STACK_SIZE`) and the room buf
     gcc -O2 -w -o zx81 zx81.c z80.c
     ./test_core.py zx81.rom
 
-It searches a route through all the rooms with a separate model of the player, plays it in the emulator, and compares both in every step.
+It has a separate model of the engine, in Python. It searches a way to win the demo without being hit, plays it in the emulator, and compares both in every step. Then the game has to be won.
 
 To play a build by script and take pictures:
 
@@ -101,3 +131,12 @@ To play a build by script and take pictures:
 | `-ntsc` | 60 Hz |
 
 It emulates SLOW mode with 16K. No tape, FAST display or sound.
+
+## Code style
+
+That of Churrera. With a copy of its repository:
+
+    python3 tools/air_engine.py FILES
+    python3 tools/indent_engine.py FILES
+
+Not for `config.h`.

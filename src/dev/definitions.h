@@ -38,7 +38,36 @@ typedef struct {
 SPRITE sprites [SPR_MAX];
 
 #define UPD_MAX                 8       // Tile changes per step
-#define HUD_W                   3
+
+// Counters: "L05 O00 K0"
+#define HUD_LIFE                0
+#ifdef DEACTIVATE_OBJECTS
+	#define HUD_KEYS            4
+#else
+	#define HUD_OBJECTS         4
+	#define HUD_KEYS            8
+#endif
+#ifdef DEACTIVATE_KEYS
+	#define HUD_W               (HUD_KEYS - 1)
+#else
+	#define HUD_W               (HUD_KEYS + 2)
+#endif
+
+// Spriteset: 0 to 7 player, 8 to 15 enemies (2 cells per type, 1 to 4), then
+#define SPR_BOOM                16
+
+// Special tiles
+#define TILE_LOCK               15
+#define TILE_HOTSPOTS           16
+
+// Enemies
+#define MAX_ENEMS               3
+#define EN_PLATFORM             4
+#define EN_BOOM                 8
+
+// What has happened in each room. Bits 0 to 2: enemies killed
+#define ROOM_HOTSPOT            8
+#define ROOM_LOCK               16
 
 // Player states
 #define EST_NORMAL              0
@@ -51,7 +80,7 @@ typedef struct {
 	unsigned char facing;               // 0 = right, 4 = left
 	unsigned char possee;
 	unsigned char estado, ct_estado;
-	unsigned char life;
+	unsigned char life, objs, keys;
 } INERCIA;
 
 INERCIA player;
@@ -61,13 +90,53 @@ unsigned char pad0;
 unsigned char n_pant, on_pant, x_pant, y_pant;
 unsigned char cam_y;
 unsigned char playing;
+unsigned char success;
 unsigned char maincounter;
+unsigned char feet;                     // Row under the player before moving
+unsigned char hud_dirty;
 
-unsigned char map_buff [ROOM_TILES];
+extern unsigned char map_buff [0];      // Tiles of the room. In zx81.h
 unsigned char map_attr [ROOM_TILES];
+unsigned char room_flags [MAX_SCREENS];
+
+// Enemies of the room, 8 bytes each. One is copied to en_* to work with it.
+extern unsigned char enems [0];
+extern unsigned char en_t;              // Type. 0 = none
+extern unsigned char en_v;              // Moves vertically
+extern unsigned char en_mask;           // Moves when (en_ct & en_mask) == 0
+extern unsigned char en_x, en_y;        // Cells
+extern unsigned char en_1, en_2;        // Limits, cells
+extern unsigned char en_m;              // 1 or 255 (-1)
+unsigned char enit, en_ct, en_old_y;
+unsigned char en_moved, en_next;        // Moved in this step, and en_m for the next one
+unsigned int en_spr;
+
+#asm
+	._enems
+		defs 8 * 3
+	._en_t
+		defb 0
+	._en_v
+		defb 0
+	._en_mask
+		defb 0
+	._en_x
+		defb 0
+	._en_y
+		defb 0
+	._en_1
+		defb 0
+	._en_2
+		defb 0
+	._en_m
+		defb 0
+#endasm
+
+// Hotspot of the room, and the tile under it
+unsigned char hs_t, hs_x, hs_y, hs_under;
 
 // Aux
-unsigned char rda, rdb, rdx, rdy, gpit;
+unsigned char rda, rdb, rdc, rdx, rdy, gpit;
 unsigned char cx1, cx2, cy1, cy2;
 unsigned char _x, _y, _t;
 

@@ -1,5 +1,6 @@
 # Made by comp.bat / comp.sh
 src/dev/*.bin
+src/dev/rooms.h
 src/dev/*.map
 src/dev/*.err
 src/dev/zcc_opt.def

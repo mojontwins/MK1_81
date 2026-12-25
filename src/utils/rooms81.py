@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# MTE MK1_81
+# Copyleft 2026 by The Mojon Twins
+"""Map, enemies and hotspots to packed rooms. See docs/ult81.md
+
+  rooms81.py MAP ENEMS rooms.bin rooms.h W,H ROOM_H [fixmappy]
+
+MAP    .map  Raw, one byte per tile (Mappy). fixmappy subtracts 1 from tiles but 0.
+       .txt  One character per tile: 0-9, A-V for 0 to 31. Spaces, | and - are
+             ignored, so rooms can be separated. ; is a comment.
+ENEMS  .ene  Ponedor, 3 enemies per room.
+       .txt  room N
+             enemy TYPE X1 Y1 X2 Y2 [STEPS]   Starts at X1 Y1. STEPS per cell: 1, 2, 4
+             object X Y | key X Y | refill X Y
+             Tile coordinates.
+"""
+import sys
+from ult81 import Bits, Reader, pack, unpack
+
+ROOM_W, MAX_ENEMS, T_LOCK = 8, 3, 15
+HOTSPOTS = {"object": 1, "key": 2, "refill": 3}
+STEPS = {1: 0, 2: 1, 4: 3}
+
+
+def die(s):
+	sys.exit("rooms81: " + s)
+
+
+if len(sys.argv) < 7: sys.exit(__doc__)
+f_map, f_ene, f_bin, f_h = sys.argv[1:5]
+mw, mh = map(int, sys.argv[5].split(","))
+rh = int(sys.argv[6])
+if not 6 <= rh <= 16: die("ROOM_H should be 6 to 16")
+nrooms, w = mw * mh, mw * ROOM_W
+
+# Map
+
+if f_map.lower().endswith(".txt"):
+	d = [int(c, 36) for l in open(f_map) for c in l.split(";")[0] if c.isalnum()]
+else:
+	d = list(open(f_map, "rb").read())
+	if "fixmappy" in sys.argv: d = [t - 1 if t else 0 for t in d]
+if len(d) != w * mh * rh: die("%s has %d tiles, expected %d (%d x %d)" % (f_map, len(d), w * mh * rh, w, mh * rh))
+if max(d) > 31: die("tile %d at %d, %d: only 0 to 31" % (max(d), d.index(max(d)) % w, d.index(max(d)) // w))
+bits = max(1, max(d).bit_length())
+rooms = [[d[(n // mw * rh + y) * w + n % mw * ROOM_W + x] for y in range(rh) for x in range(ROOM_W)] for n in range(nrooms)]
+
+# Enemies and hotspots
+
+enems = [[] for _ in rooms]
+hotspots = [(0, 0, 0)] * nrooms
+
+
+def add_enemy(where, n, t, x1, y1, x2, y2, steps):
+	if not 1 <= t <= 7: die("%s: type %d, should be 1 to 7" % (where, t))
+	if x1 != x2 and y1 != y2: die("%s: enemies move along one axis only" % where)
+	for x, y in (x1, y1), (x2, y2):
+		if not (0 <= x < ROOM_W and 0 <= y < rh): die("%s: %d, %d is out of the room" % (where, x, y))
+	if steps not in STEPS: die("%s: 1, 2 or 4 steps per cell" % where)
+	if len(enems[n]) == MAX_ENEMS: die("%s: more than %d enemies in room %d" % (where, MAX_ENEMS, n))
+	enems[n].append((t, x1, y1, x2, y2, STEPS[steps]))
+
+
+def add_hotspot(where, n, t, x, y):
+	if not 1 <= t <= 3: die("%s: hotspot type %d, should be 1 to 3" % (where, t))
+	if not (0 <= x < ROOM_W and 0 <= y < rh): die("%s: %d, %d is out of the room" % (where, x, y))
+	if hotspots[n][0]: die("%s: two hotspots in room %d" % (where, n))
+	hotspots[n] = (t, x, y)
+
+
+if f_ene.lower().endswith(".txt"):
+	n = None
+	for ln, l in enumerate(open(f_ene), 1):
+		l = l.split(";")[0].split()
+		if not l: continue
+		where = "%s, line %d" % (f_ene, ln)
+		try:
+			v = [int(x) for x in l[1:]]
+			if l[0] == "room":
+				n, = v
+				if not 0 <= n < nrooms: die("%s: there is no room %d" % (where, n))
+			elif n is None: die(where + ": which room?")
+			elif l[0] == "enemy" and len(v) in (5, 6): add_enemy(where, n, *(v + [1])[:6])
+			elif l[0] in HOTSPOTS and len(v) == 2: add_hotspot(where, n, HOTSPOTS[l[0]], *v)
+			else: raise ValueError
+		except ValueError:
+			die(where + ": don't understand '%s'" % " ".join(l))
+else:
+	e = open(f_ene, "rb").read()
+	head, e = e[256:261], e[261:]
+	if tuple(head[:4]) != (mw, mh, ROOM_W, rh): die("%s is for %dx%d rooms of %dx%d tiles" % ((f_ene,) + tuple(head[:4])))
+	per = head[4]
+	if len(e) != nrooms * (per * 8 + 2): die(f_ene + " has a wrong size")
+	for n in range(nrooms):
+		r = e[n * (per * 8 + 2):][:per * 8 + 2]
+		for i in range(per):
+			t, x1, y1, x2, y2, speed = r[i * 8:i * 8 + 6]
+			# Ponedor's speed is pixels per frame: 1 is slow, 2 normal
+			if t: add_enemy("%s, room %d" % (f_ene, n), n, t, x1, y1, x2, y2, 2 if speed < 2 else 1)
+		if r[-1]: add_hotspot("%s, room %d" % (f_ene, n), n, r[-1], r[-2] >> 4, r[-2] & 15)
+
+for n, r in enumerate(rooms):
+	if r.count(T_LOCK) > 1: die("room %d has %d locks (tile %d). The engine remembers one per room" % (n, r.count(T_LOCK), T_LOCK))
+
+# Pack
+
+lens, data = [], b""
+for n in range(nrooms):
+	o = Bits()
+	pack(o, rooms[n], ROOM_W, bits, True)
+	t, x, y = hotspots[n]
+	o.put(t, 2)
+	if t:
+		o.put(x, 3)
+		o.put(y, 4)
+	o.put(len(enems[n]), 2)
+	for t, x1, y1, x2, y2, mask in enems[n]:
+		vertical = y1 != y2
+		o.put(t, 3)
+		o.put(vertical, 1)
+		o.put(mask, 2)
+		o.put(x1, 3)
+		o.put(y1, 4)
+		o.put(y2 if vertical else x2, 4)
+	b = o.bytes()
+	if unpack(Reader(b), ROOM_W * rh, ROOM_W, bits, True) != rooms[n]: die("internal error, room %d does not unpack" % n)
+	if len(b) > 255: die("room %d takes %d bytes, 255 at most" % (n, len(b)))
+	lens.append(len(b))
+	data += b
+
+open(f_bin, "wb").write(bytes(lens) + data)
+n_objects = sum(h[0] == 1 for h in hotspots)
+n_keys, n_locks = sum(h[0] == 2 for h in hotspots), sum(T_LOCK in r for r in rooms)
+open(f_h, "w").write("""// Generated by rooms81.py. Do not edit
+#define MAP_BITS_MARK           %d      // 1 << (8 - bits per tile). %d bits
+#define MAP_OBJECTS             %d
+""" % (1 << (8 - bits), bits, n_objects))
+print("%s: %d rooms, %d bytes, %.1f per room. %d bits per tile" % (f_bin, nrooms, nrooms + len(data), 1 + len(data) / nrooms, bits))
+print("  %d enemies, %d objects, %d keys, %d locks" % (sum(map(len, enems)), n_objects, n_keys, n_locks))
+if n_keys < n_locks: print("  WARNING: fewer keys than locks")

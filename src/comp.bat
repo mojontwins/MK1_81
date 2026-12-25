@@ -18,7 +18,9 @@ for /f "tokens=3" %%a in ('findstr /r /c:"^#define ROOM_H " config.h') do set RO
 echo Converting assets
 python ..\utils\ts81.py ..\gfx\tiles.txt tileset.bin || goto error
 python ..\utils\ts81.py ..\gfx\sprites.txt spriteset.bin || goto error
-python ..\utils\map81.py ..\map\mapa.txt map.bin %MAP_W%,%MAP_H% %ROOM_H% || goto error
+python ..\utils\rooms81.py ..\map\mapa.txt ..\enems\enems.txt rooms.bin rooms.h %MAP_W%,%MAP_H% %ROOM_H% || goto error
+python ..\utils\scr81.py ..\gfx\title.txt title.bin || goto error
+python ..\utils\scr81.py ..\gfx\ending.txt ending.bin || goto error
 
 echo Compiling
 if exist %game%.bin del %game%.bin

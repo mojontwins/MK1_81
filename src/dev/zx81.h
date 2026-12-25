@@ -19,193 +19,198 @@ unsigned char hud_bg [HUD_W];
 unsigned int hud_adr;
 
 #asm
-	defc D_FILE  = 0x400C
-	defc LAST_K  = 0x4025
-	defc FRAMES  = 0x4034
-	defc CDFLAG  = 0x403B
+		defc D_FILE  = 0x400C
+		defc LAST_K  = 0x4025
+		defc FRAMES  = 0x4034
+		defc CDFLAG  = 0x403B
 
-	// Plain constants: 'ld hl, (expression)' would read memory
-	defc RB      = ROOM_BUFFER
-	defc RROWS   = ROOM_ROWS
-	defc RTILES  = ROOM_TILES
+		// Plain constants: 'ld hl, (expression)' would read memory
+		defc RB      = ROOM_BUFFER
+		defc RROWS   = ROOM_ROWS
+		defc RTILES  = ROOM_TILES
+		defc HWIDTH  = HUD_W
 
-// ----------------------------------------------------------------------------
-// Display handler. It does the work of ROM 0x0229-0x028F, plus isrc ++.
-// Entered through IX, never called. VS_PAD makes vsync 1247 T, as in the ROM.
+		defs 8                              // A row of tile 0 above the room, for ult81
+	._map_buff
+		defs RTILES
 
-	defc VS_PAD  = 38
+		// ----------------------------------------------------------------------------
+		// Display handler. It does the work of ROM 0x0229-0x028F, plus isrc ++.
+		// Entered through IX, never called. VS_PAD makes vsync 1247 T, as in the ROM.
 
-._disp_top
-	ld   hl, (FRAMES)
-	dec  hl
-	set  7, h
-	ld   (FRAMES), hl
-	call 0x02BB                          // KEYBOARD. Starts vsync
-	ld   (LAST_K), hl
-	ld   b, VS_PAD
-.disp_vsync
-	djnz disp_vsync
-	out  (0xFF), a                       // Ends vsync
-	ld   hl, (D_FILE)
-	set  7, h
-	call 0x0292                          // Top margin: back to the game
+		defc VS_PAD  = 38
 
-._disp_pic
-	ld   a, r
-	ld   bc, 0x1901
-	ld   a, 0xF5
-	call 0x02B5                          // 24 rows
-	dec  hl
-	ld   hl, _isrc
-	inc  (hl)
-	call 0x0292                          // Bottom margin: back to the game
-	jp   _disp_top
+	._disp_top
+		ld   hl, (FRAMES)
+		dec  hl
+		set  7, h
+		ld   (FRAMES), hl
+		call 0x02BB                          // KEYBOARD. Starts vsync
+		ld   (LAST_K), hl
+		ld   b, VS_PAD
+	.disp_vsync
+		djnz disp_vsync
+		out  (0xFF), a                       // Ends vsync
+		ld   hl, (D_FILE)
+		set  7, h
+		call 0x0292                          // Top margin: back to the game
 
-// ----------------------------------------------------------------------------
-// A = y, C = x (cells) -> HL = address. Uses A, DE.
-// The only place where the layout of the buffer is known.
+	._disp_pic
+		ld   a, r
+		ld   bc, 0x1901
+		ld   a, 0xF5
+		call 0x02B5                          // 24 rows
+		dec  hl
+		ld   hl, _isrc
+		inc  (hl)
+		call 0x0292                          // Bottom margin: back to the game
+		jp   _disp_top
 
-.cell_addr
-	ld   l, a
-	ld   h, 0
-	ld   d, h
-	ld   e, l
-	add  hl, hl
-	add  hl, hl
-	add  hl, hl
-	add  hl, hl
-	add  hl, hl
-	add  hl, de
-	ld   e, c
-	add  hl, de
-	ld   de, RB + 1
-	add  hl, de
-	ret
+		// ----------------------------------------------------------------------------
+		// A = y, C = x (cells) -> HL = address. Uses A, DE.
+		// The only place where the layout of the buffer is known.
 
-// HL = 16 codes, DE = address. HL += 16
-.put16
-	ldi
-	ldi
-	ldi
-	ldi
-	ld   a, e
-	add  a, 29
-	ld   e, a
-	jr   nc, put16_1
-	inc  d
-.put16_1
-	ldi
-	ldi
-	ldi
-	ldi
-	ld   a, e
-	add  a, 29
-	ld   e, a
-	jr   nc, put16_2
-	inc  d
-.put16_2
-	ldi
-	ldi
-	ldi
-	ldi
-	ld   a, e
-	add  a, 29
-	ld   e, a
-	jr   nc, put16_3
-	inc  d
-.put16_3
-	ldi
-	ldi
-	ldi
-	ldi
-	ret
+	.cell_addr
+		ld   l, a
+		ld   h, 0
+		ld   d, h
+		ld   e, l
+		add  hl, hl
+		add  hl, hl
+		add  hl, hl
+		add  hl, hl
+		add  hl, hl
+		add  hl, de
+		ld   e, c
+		add  hl, de
+		ld   de, RB + 1
+		add  hl, de
+		ret
 
-// HL = address, DE = 16 byte store. DE += 16
-.get16
-	ldi
-	ldi
-	ldi
-	ldi
-	ld   bc, 29
-	add  hl, bc
-	ldi
-	ldi
-	ldi
-	ldi
-	ld   bc, 29
-	add  hl, bc
-	ldi
-	ldi
-	ldi
-	ldi
-	ld   bc, 29
-	add  hl, bc
-	ldi
-	ldi
-	ldi
-	ldi
-	ret
+		// HL = 16 codes, DE = address. HL += 16
+	.put16
+		ldi
+		ldi
+		ldi
+		ldi
+		ld   a, e
+		add  a, 29
+		ld   e, a
+		jr   nc, put16_1
+		inc  d
+	.put16_1
+		ldi
+		ldi
+		ldi
+		ldi
+		ld   a, e
+		add  a, 29
+		ld   e, a
+		jr   nc, put16_2
+		inc  d
+	.put16_2
+		ldi
+		ldi
+		ldi
+		ldi
+		ld   a, e
+		add  a, 29
+		ld   e, a
+		jr   nc, put16_3
+		inc  d
+	.put16_3
+		ldi
+		ldi
+		ldi
+		ldi
+		ret
 
-// A * 16 -> HL
-.mul16
-	ld   l, a
-	ld   h, 0
-	add  hl, hl
-	add  hl, hl
-	add  hl, hl
-	add  hl, hl
-	ret
+		// HL = address, DE = 16 byte store. DE += 16
+	.get16
+		ldi
+		ldi
+		ldi
+		ldi
+		ld   bc, 29
+		add  hl, bc
+		ldi
+		ldi
+		ldi
+		ldi
+		ld   bc, 29
+		add  hl, bc
+		ldi
+		ldi
+		ldi
+		ldi
+		ld   bc, 29
+		add  hl, bc
+		ldi
+		ldi
+		ldi
+		ldi
+		ret
 
-// Draw tile A at tile coordinates E = x, D = y
-.draw_tile
-	push af
-	ld   a, e
-	add  a, a
-	add  a, a
-	ld   c, a
-	ld   a, d
-	add  a, a
-	add  a, a
-	call cell_addr
-	pop  af
-	push hl
-	call mul16
-	ld   de, _tileset
-	add  hl, de
-	pop  de
-	jp   put16
+		// A * 16 -> HL
+	.mul16
+		ld   l, a
+		ld   h, 0
+		add  hl, hl
+		add  hl, hl
+		add  hl, hl
+		add  hl, hl
+		ret
 
-.set_dfile
-	ld   a, (_cam_y)
-	ld   c, 0
-	call cell_addr
-	dec  hl                             // the $76 before the first visible row
-	ld   (D_FILE), hl
-	ret
+		// Draw tile A at tile coordinates E = x, D = y
+	.draw_tile
+		push af
+		ld   a, e
+		add  a, a
+		add  a, a
+		ld   c, a
+		ld   a, d
+		add  a, a
+		add  a, a
+		call cell_addr
+		pop  af
+		push hl
+		call mul16
+		ld   de, _tileset
+		add  hl, de
+		pop  de
+		jp   put16
+
+	.set_dfile
+		ld   a, (_cam_y)
+		ld   c, 0
+		call cell_addr
+		dec  hl                             // the $76 before the first visible row
+		ld   (D_FILE), hl
+		ret
 #endasm
 
 // Fill the room buffer with A, build row ends, forget sprites, scroll to top
 void __FASTCALL__ zx81_cls (unsigned char c) {
 	#asm
-		ld   c, l
-		ld   hl, RB
-		ld   (hl), 0x76
-		inc  hl
-		ld   e, RROWS
-	.cls_row
-		ld   b, 32
-	.cls_cell
-		ld   (hl), c
-		inc  hl
-		djnz cls_cell
-		ld   (hl), 0x76
-		inc  hl
-		dec  e
-		jr   nz, cls_row
-		xor  a
-		ld   (_cam_y), a
-		call _zx81_forget
-		jp   set_dfile
+			ld   c, l
+			ld   hl, RB
+			ld   (hl), 0x76
+			inc  hl
+			ld   e, RROWS
+		.cls_row
+			ld   b, 32
+		.cls_cell
+			ld   (hl), c
+			inc  hl
+			djnz cls_cell
+			ld   (hl), 0x76
+			inc  hl
+			dec  e
+			jr   nz, cls_row
+			xor  a
+			ld   (_cam_y), a
+			call _zx81_forget
+			jp   set_dfile
 	#endasm
 }
 
@@ -213,49 +218,49 @@ void __FASTCALL__ zx81_cls (unsigned char c) {
 // Also drops pending tile changes.
 void zx81_forget (void) {
 	#asm
-		xor  a
-		ld   (_upd_n), a
-		ld   hl, 0
-		ld   (_hud_adr), hl
-		ld   hl, _sprites + 3
-		ld   de, 20
-		ld   b, SPR_MAX
-	.forget_loop
-		ld   (hl), a
-		inc  hl
-		ld   (hl), a
-		add  hl, de
-		djnz forget_loop
+			xor  a
+			ld   (_upd_n), a
+			ld   hl, 0
+			ld   (_hud_adr), hl
+			ld   hl, _sprites + 3
+			ld   de, 20
+			ld   b, SPR_MAX
+		.forget_loop
+			ld   (hl), a
+			inc  hl
+			ld   (hl), a
+			add  hl, de
+			djnz forget_loop
 	#endasm
 }
 
 // Called once, in FAST mode, after zx81_cls
 void zx81_init (void) {
 	#asm
-		ld   ix, _disp_pic
-		ld   iy, 0x4000
-		ld   hl, CDFLAG
-		set  7, (hl)                    // SLOW
-		set  6, (hl)
-		push af
-		push bc
-		push de
-		push hl
-		jp   _disp_top                  // Comes back with NMIs running
+			ld   ix, _disp_pic
+			ld   iy, 0x4000
+			ld   hl, CDFLAG
+			set  7, (hl)                    // SLOW
+			set  6, (hl)
+			push af
+			push bc
+			push de
+			push hl
+			jp   _disp_top                  // Comes back with NMIs running
 	#endasm
 }
 
 // Wait for n pictures
 void __FASTCALL__ zx81_wait (unsigned char n) {
 	#asm
-		ld   b, l
-		ld   hl, _isrc
-	.wait_1
-		ld   a, (hl)
-	.wait_2
-		cp   (hl)
-		jr   z, wait_2
-		djnz wait_1
+			ld   b, l
+			ld   hl, _isrc
+		.wait_1
+			ld   a, (hl)
+		.wait_2
+			cp   (hl)
+			jr   z, wait_2
+			djnz wait_1
 	#endasm
 }
 
@@ -263,169 +268,153 @@ void __FASTCALL__ zx81_wait (unsigned char n) {
 // the last call AND a picture has just ended, then draws everything in the margin.
 void zx81_update (void) {
 	#asm
-		ld   hl, _isrc
-		ld   a, (hl)
-		cp   STEP_FRAMES
-		jr   c, upd_wait
-	.upd_late
-		cp   (hl)
-		jr   z, upd_late
-		jr   upd_go
-	.upd_wait
-		ld   a, (hl)
-		cp   STEP_FRAMES
-		jr   c, upd_wait
-	.upd_go
-		ld   (hl), 0
+			ld   hl, _isrc
+			ld   a, (hl)
+			cp   STEP_FRAMES
+			jr   c, upd_wait
+		.upd_late
+			cp   (hl)
+			jr   z, upd_late
+			jr   upd_go
+		.upd_wait
+			ld   a, (hl)
+			cp   STEP_FRAMES
+			jr   c, upd_wait
+		.upd_go
+			ld   (hl), 0
 
-	._upd_begin
-	// Restore sprites
-		ld   hl, _sprites + 3
-		ld   b, SPR_MAX
-	.rest_loop
-		push bc
-		ld   e, (hl)
-		inc  hl
-		ld   d, (hl)
-		inc  hl
-		ld   a, d
-		or   a
-		jr   z, rest_skip
-		call put16
-		inc  hl
-		inc  hl
-		inc  hl
-		jr   rest_next
-	.rest_skip
-		ld   de, 19
-		add  hl, de
-	.rest_next
-		pop  bc
-		djnz rest_loop
+		._upd_begin
+			// Restore HUD
+			ld   de, (_hud_adr)
+			ld   a, d
+			or   a
+			jr   z, rest_hud_done
+			ld   hl, _hud_bg
+			ld   bc, HWIDTH
+			ldir
+		.rest_hud_done
 
-	// Restore HUD
-		ld   de, (_hud_adr)
-		ld   a, d
-		or   a
-		jr   z, rest_hud_done
-		ld   hl, _hud_bg
-		ld   bc, HUD_W
-		ldir
-	.rest_hud_done
+			// Restore sprites
+			ld   hl, _sprites + 3
+			ld   b, SPR_MAX
+		.rest_loop
+			push bc
+			ld   e, (hl)
+			inc  hl
+			ld   d, (hl)
+			inc  hl
+			ld   a, d
+			or   a
+			jr   z, rest_skip
+			call put16
+			inc  hl
+			inc  hl
+			inc  hl
+			jr   rest_next
+		.rest_skip
+			ld   de, 19
+			add  hl, de
+		.rest_next
+			pop  bc
+			djnz rest_loop
 
-	// Tile changes
-		ld   a, (_upd_n)
-		or   a
-		jr   z, tiles_done
-		ld   b, a
-		ld   hl, _upd
-	.tiles_loop
-		push bc
-		ld   e, (hl)
-		inc  hl
-		ld   d, (hl)
-		inc  hl
-		ld   a, (hl)
-		inc  hl
-		push hl
-		call draw_tile
-		pop  hl
-		pop  bc
-		djnz tiles_loop
-		xor  a
-		ld   (_upd_n), a
-	.tiles_done
+			// Tile changes
+			ld   a, (_upd_n)
+			or   a
+			jr   z, tiles_done
+			ld   b, a
+			ld   hl, _upd
+		.tiles_loop
+			push bc
+			ld   e, (hl)
+			inc  hl
+			ld   d, (hl)
+			inc  hl
+			ld   a, (hl)
+			inc  hl
+			push hl
+			call draw_tile
+			pop  hl
+			pop  bc
+			djnz tiles_loop
+			xor  a
+			ld   (_upd_n), a
+		.tiles_done
 
-	// Scroll
-		call set_dfile
+			// Scroll
+			call set_dfile
 
-	// Save behind HUD
-		ld   a, (_cam_y)
-		add  a, LIFE_Y
-		ld   c, LIFE_X
-		call cell_addr
-		ld   (_hud_adr), hl
-		ld   de, _hud_bg
-		ld   bc, HUD_W
-		ldir
+			// Sprites, from last to first: save what is behind, and draw. As one may be over
+			// another, restoring goes from first to last. The player ends up on top.
+			ld   hl, _sprites + 21 * (SPR_MAX - 1)
+			ld   b, SPR_MAX
+		.draw_loop
+			push bc
+			push hl
+			ld   c, (hl)
+			inc  hl
+			ld   b, (hl)
+			inc  hl
+			ld   a, (hl)
+			inc  hl
+			inc  a
+			jr   z, draw_hidden
+			dec  a
+			push af
+			ld   a, b
+			push hl
+			call cell_addr
+			ex   de, hl
+			pop  hl
+			ld   (hl), e
+			inc  hl
+			ld   (hl), d
+			inc  hl
+			push de
+			ex   de, hl
+			call get16
+			pop  de
+			pop  af
+			call mul16
+			ld   bc, _spriteset
+			add  hl, bc
+			call put16
+			jr   draw_next
+		.draw_hidden
+			ld   (hl), a
+			inc  hl
+			ld   (hl), a
+		.draw_next
+			pop  hl
+			ld   bc, -21
+			add  hl, bc
+			pop  bc
+			djnz draw_loop
 
-	// Save behind sprites
-		ld   hl, _sprites
-		ld   b, SPR_MAX
-	.save_loop
-		push bc
-		ld   c, (hl)
-		inc  hl
-		ld   b, (hl)
-		inc  hl
-		ld   a, (hl)
-		inc  hl
-		inc  a
-		jr   z, save_hidden
-		push hl
-		ld   a, b
-		call cell_addr
-		ex   de, hl
-		pop  hl
-		ld   (hl), e
-		inc  hl
-		ld   (hl), d
-		inc  hl
-		ex   de, hl
-		call get16
-		ex   de, hl
-		jr   save_next
-	.save_hidden
-		ld   (hl), a
-		inc  hl
-		ld   (hl), a
-		ld   de, 17
-		add  hl, de
-	.save_next
-		pop  bc
-		djnz save_loop
-
-	// Draw sprites. The first one, the player, ends up on top
-		ld   hl, _sprites + 21 * (SPR_MAX - 1) + 2
-		ld   b, SPR_MAX
-	.draw_loop
-		push bc
-		push hl
-		ld   a, (hl)
-		inc  hl
-		ld   e, (hl)
-		inc  hl
-		ld   d, (hl)
-		ld   c, a
-		ld   a, d
-		or   a
-		jr   z, draw_next
-		push de
-		ld   a, c
-		call mul16
-		ld   de, _spriteset
-		add  hl, de
-		pop  de
-		call put16
-	.draw_next
-		pop  hl
-		ld   de, -21
-		add  hl, de
-		pop  bc
-		djnz draw_loop
-
-	// Draw HUD
-		ld   hl, _hud_text
-		ld   de, (_hud_adr)
-		ld   bc, HUD_W
-		ldir
-	._upd_end
+			// HUD, over everything. Restored first
+			ld   a, (_cam_y)
+			add  a, HUD_Y
+			ld   c, HUD_X
+			call cell_addr
+			ld   (_hud_adr), hl
+			push hl
+			ld   de, _hud_bg
+			ld   bc, HWIDTH
+			ldir
+			pop  de
+			ld   hl, _hud_text
+			ld   bc, HWIDTH
+			ldir
+		._upd_end
 	#endasm
 }
 
 // Queue a tile change for the next zx81_update
 void zx81_set_tile (unsigned char x, unsigned char y, unsigned char t) {
-	if (upd_n == UPD_MAX) zx81_update ();
+	if (upd_n == UPD_MAX) {
+		zx81_update ();
+	}
+
 	rda = upd_n * 3;
 	upd [rda] = x;
 	upd [rda + 1] = y;
@@ -433,72 +422,178 @@ void zx81_set_tile (unsigned char x, unsigned char y, unsigned char t) {
 	upd_n ++;
 }
 
-// Decode room n_pant (RLE53: nnnttttt, index of offsets first) into map_buff and
-// map_attr, and draw it. See utils/map81.py
+// Unpack room n_pant: tiles to map_buff, hotspot to hs_*, and enemies to enems as
+// type, vertical, mask, x, y, end (tiles). Those which are not there are not touched.
+void zx81_unpack_room (void) {
+	#asm
+			ld   hl, _rooms                 // Length of each room
+			ld   de, _rooms + MAX_SCREENS
+			ld   a, (_n_pant)
+			or   a
+			jr   z, room_found
+			ld   b, a
+		.room_find
+			ld   a, (hl)
+			inc  hl
+			add  a, e
+			ld   e, a
+			jr   nc, room_find_1
+			inc  d
+		.room_find_1
+			djnz room_find
+		.room_found
+			ld   hl, -8
+			ld   (ult_up), hl
+			ld   hl, _map_buff + RTILES
+			ld   (ult_end), hl
+			ld   a, MAP_BITS_MARK
+			ld   (ult_mark), a
+			ex   de, hl
+			ld   de, _map_buff
+			call ult81_unpack
+
+			ld   a, 0x40                    // Hotspot: type, 2 bits
+			call ult_bits
+			ld   (_hs_t), a
+			or   a
+			jr   z, room_no_hotspot
+			ld   a, 0x20                    // x, 3
+			call ult_bits
+			ld   (_hs_x), a
+			ld   a, 0x10                    // y, 4
+			call ult_bits
+			ld   (_hs_y), a
+		.room_no_hotspot
+
+			ld   a, 0x40                    // Enemies: how many, 2
+			call ult_bits
+			or   a
+			ret  z
+			ld   b, a
+			ld   de, _enems
+		.room_enem
+			push bc
+			ld   b, 6
+			push hl
+			ld   hl, room_enem_marks
+		.room_enem_field
+			ld   a, (hl)
+			inc  hl
+			ex   (sp), hl
+			call ult_bits
+			ex   (sp), hl
+			ld   (de), a
+			inc  de
+			djnz room_enem_field
+			pop  hl
+			inc  de
+			inc  de
+			ld   a, c                       // Keep the bits not read yet
+			pop  bc
+			ld   c, a
+			djnz room_enem
+			ret
+
+			// Type, vertical, mask, x, y, end: 3, 1, 2, 3, 4 and 4 bits
+		.room_enem_marks
+			defb 0x20, 0x80, 0x40, 0x20, 0x10, 0x10
+	#endasm
+}
+
+// Open the lock of the room
+void zx81_no_lock (void) {
+	#asm
+			ld   hl, _map_buff
+			ld   bc, RTILES
+			ld   a, TILE_LOCK
+			cpir
+			ret  nz
+			dec  hl
+			ld   (hl), 0
+	#endasm
+}
+
+// Draw map_buff, and get map_attr from it
 void zx81_draw_room (void) {
 	#asm
-		xor  a
-		ld   (_gpit), a
-		ld   hl, (_n_pant)
-		ld   h, 0
-		add  hl, hl
-		ld   de, _mapa
-		add  hl, de
-		ld   e, (hl)
-		inc  hl
-		ld   d, (hl)
-		ld   hl, _mapa
-		add  hl, de
-	.room_loop
-		ld   a, (hl)
-		inc  hl
-		push hl
-		ld   c, a
-		and  31
-		ld   (__t), a
-		ld   a, c
-		rlca
-		rlca
-		rlca
-		and  7
-		inc  a
-		ld   b, a
-	.room_run
-		push bc
-		ld   a, (_gpit)
-		ld   e, a
-		inc  a
-		ld   (_gpit), a
-		ld   d, 0
-		ld   hl, _map_buff
-		add  hl, de
-		ld   a, (__t)
-		ld   (hl), a
-		ld   c, a
-		ld   b, 0
-		ld   hl, _comportamiento_tiles
-		add  hl, bc
-		ld   a, (hl)
-		ld   hl, _map_attr
-		add  hl, de
-		ld   (hl), a
-		ld   a, e                       // y = gpit / 8, x = gpit % 8
-		rrca
-		rrca
-		rrca
-		and  31
-		ld   d, a
-		ld   a, e
-		and  7
-		ld   e, a
-		ld   a, (__t)
-		call draw_tile
-		pop  bc
-		djnz room_run
-		pop  hl
-		ld   a, (_gpit)
-		cp   RTILES
-		jr   c, room_loop
+			xor  a
+		.room_loop
+			ld   (_gpit), a
+			ld   e, a
+			ld   d, 0
+			ld   hl, _map_buff
+			add  hl, de
+			ld   c, (hl)
+			ld   b, d
+			ld   hl, _comportamiento_tiles
+			add  hl, bc
+			ld   a, (hl)
+			ld   hl, _map_attr
+			add  hl, de
+			ld   (hl), a
+			ld   a, e                       // y = gpit / 8, x = gpit % 8
+			rrca
+			rrca
+			rrca
+			and  31
+			ld   d, a
+			ld   a, e
+			and  7
+			ld   e, a
+			ld   a, c
+			call draw_tile
+			ld   a, (_gpit)
+			inc  a
+			cp   RTILES
+			jr   nz, room_loop
+	#endasm
+}
+
+// Show a full screen made by scr81.py
+void __FASTCALL__ zx81_screen (unsigned char *s) {
+	#asm
+			push hl
+			ld   l, 128
+			call _zx81_cls                  // Row ends have to be there
+			ld   hl, -33
+			ld   (ult_up), hl
+			ld   hl, RB + 1 + 33 * 24
+			ld   (ult_end), hl
+			ld   a, 2                       // 7 bits
+			ld   (ult_mark), a
+			pop  hl
+			ld   de, RB + 1
+			call ult81_unpack
+	#endasm
+}
+
+// en_* = enems [enit], and back
+void enems_get (void) {
+	#asm
+			call enems_addr
+			ld   de, _en_t
+			ldir
+	#endasm
+}
+
+void enems_put (void) {
+	#asm
+			call enems_addr
+			ex   de, hl
+			ld   hl, _en_t
+			ldir
+			ret
+
+		.enems_addr
+			ld   a, (_enit)
+			add  a, a
+			add  a, a
+			add  a, a
+			ld   c, a
+			ld   b, 0
+			ld   hl, _enems
+			add  hl, bc
+			ld   c, 8
 	#endasm
 }
 
@@ -506,101 +601,101 @@ void zx81_draw_room (void) {
 void zx81_print (unsigned char x, unsigned char y, unsigned char *s) {
 	_x = x; _y = y;
 	#asm
-		ld   hl, 2
-		add  hl, sp
-		ld   e, (hl)
-		inc  hl
-		ld   d, (hl)
-		push de                         // s
-		ld   a, (__x)
-		ld   c, a
-		ld   a, (__y)
-		call cell_addr
-		pop  de
-	.print_loop
-		ld   a, (de)
-		or   a
-		ret  z
-		inc  de
-		push hl
-		push de
-		call ascii2zx81
-		pop  de
-		pop  hl
-		ld   (hl), a
-		inc  hl
-		jr   print_loop
+			ld   hl, 2
+			add  hl, sp
+			ld   e, (hl)
+			inc  hl
+			ld   d, (hl)
+			push de                         // s
+			ld   a, (__x)
+			ld   c, a
+			ld   a, (__y)
+			call cell_addr
+			pop  de
+		.print_loop
+			ld   a, (de)
+			or   a
+			ret  z
+			inc  de
+			push hl
+			push de
+			call ascii2zx81
+			pop  de
+			pop  hl
+			ld   (hl), a
+			inc  hl
+			jr   print_loop
 
-	.ascii2zx81
-		ld   c, 0
-		cp   97
-		jr   c, a2z_upper
-		sub  32
-		ld   c, 128
-	.a2z_upper
-		sub  32
-		cp   33
-		jr   c, a2z_symbol
-		add  a, 5                       // 'A' - 32 = 33 -> 38
-		jr   a2z_done
-	.a2z_symbol
-		ld   e, a
-		ld   d, 0
-		ld   hl, a2z_table
-		add  hl, de
-		ld   a, (hl)
-	.a2z_done
-		or   c
-		ld   hl, _print_inv
-		xor  (hl)
-		ret
+		.ascii2zx81
+			ld   c, 0
+			cp   97
+			jr   c, a2z_upper
+			sub  32
+			ld   c, 128
+		.a2z_upper
+			sub  32
+			cp   33
+			jr   c, a2z_symbol
+			add  a, 5                       // 'A' - 32 = 33 -> 38
+			jr   a2z_done
+		.a2z_symbol
+			ld   e, a
+			ld   d, 0
+			ld   hl, a2z_table
+			add  hl, de
+			ld   a, (hl)
+		.a2z_done
+			or   c
+			ld   hl, _print_inv
+			xor  (hl)
+			ret
 
-	// Space to @. # is the pound sign
-	.a2z_table
-		defb 0x00, 0x00, 0x0B, 0x0C, 0x0D, 0x00, 0x00, 0x0B
-		defb 0x10, 0x11, 0x17, 0x15, 0x1A, 0x16, 0x1B, 0x18
-		defb 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23
-		defb 0x24, 0x25, 0x0E, 0x19, 0x13, 0x14, 0x12, 0x0F
-		defb 0x00
+			// Space to @. # is the pound sign
+		.a2z_table
+			defb 0x00, 0x00, 0x0B, 0x0C, 0x0D, 0x00, 0x00, 0x0B
+			defb 0x10, 0x11, 0x17, 0x15, 0x1A, 0x16, 0x1B, 0x18
+			defb 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23
+			defb 0x24, 0x25, 0x0E, 0x19, 0x13, 0x14, 0x12, 0x0F
+			defb 0x00
 	#endasm
 }
 
 // O, P, Q, A, M / 5, 8, 7, 6, 0 / SPACE and NEWLINE = fire. 0 = pressed
 void pad_read (void) {
 	#asm
-		ld   e, 0xFF
-		ld   b, 12
-		ld   hl, pad_table
-	.pad_loop
-		ld   a, (hl)
-		inc  hl
-		in   a, ($FE)
-		and  (hl)
-		inc  hl
-		jr   nz, pad_next
-		ld   a, e
-		and  (hl)
-		ld   e, a
-	.pad_next
-		inc  hl
-		djnz pad_loop
-		ld   a, e
-		ld   (_pad0), a
-		ret
+			ld   e, 0xFF
+			ld   b, 12
+			ld   hl, pad_table
+		.pad_loop
+			ld   a, (hl)
+			inc  hl
+			in   a, ($FE)
+			and  (hl)
+			inc  hl
+			jr   nz, pad_next
+			ld   a, e
+			and  (hl)
+			ld   e, a
+		.pad_next
+			inc  hl
+			djnz pad_loop
+			ld   a, e
+			ld   (_pad0), a
+			ret
 
-	.pad_table
-		defb 0xDF, 0x02, 255 - sp_LEFT    // O
-		defb 0xDF, 0x01, 255 - sp_RIGHT   // P
-		defb 0xFB, 0x01, 255 - sp_UP      // Q
-		defb 0xFD, 0x01, 255 - sp_DOWN    // A
-		defb 0x7F, 0x04, 255 - sp_FIRE    // M
-		defb 0x7F, 0x01, 255 - sp_FIRE    // SPACE
-		defb 0xBF, 0x01, 255 - sp_FIRE    // NEWLINE
-		defb 0xF7, 0x10, 255 - sp_LEFT    // 5
-		defb 0xEF, 0x04, 255 - sp_RIGHT   // 8
-		defb 0xEF, 0x08, 255 - sp_UP      // 7
-		defb 0xEF, 0x10, 255 - sp_DOWN    // 6
-		defb 0xEF, 0x01, 255 - sp_FIRE    // 0
+		.pad_table
+			defb 0xDF, 0x02, 255 - sp_LEFT    // O
+			defb 0xDF, 0x01, 255 - sp_RIGHT   // P
+			defb 0xFB, 0x01, 255 - sp_UP      // Q
+			defb 0xFD, 0x01, 255 - sp_DOWN    // A
+			defb 0x7F, 0x04, 255 - sp_FIRE    // M
+			defb 0x7F, 0x01, 255 - sp_FIRE    // SPACE
+			defb 0xBF, 0x01, 255 - sp_FIRE    // NEWLINE
+			defb 0xF7, 0x10, 255 - sp_LEFT    // 5
+			defb 0xEF, 0x04, 255 - sp_RIGHT   // 8
+			defb 0xEF, 0x08, 255 - sp_UP      // 7
+			defb 0xEF, 0x10, 255 - sp_DOWN    // 6
+			defb 0xEF, 0x01, 255 - sp_FIRE    // 0
 	#endasm
 }
 
