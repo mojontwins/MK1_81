@@ -4,3 +4,5 @@
 *.p binary
 *.bin binary
 *.png binary
+*.exe binary
+*.zip binary

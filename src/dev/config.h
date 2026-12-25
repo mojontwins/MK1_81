@@ -8,19 +8,19 @@
 // I. General configuration
 // ============================================================================
 
-#define MAP_W                   3       // Map dimensions in rooms
-#define MAP_H                   2
+#define MAP_W                   2       // Map dimensions in rooms
+#define MAP_H                   1
 #define ROOM_H                  12      // Room height in tiles, 6 to 16. Width is always 8.
 
-#define SCR_INICIO              3       // Initial room
+#define SCR_INICIO              0       // Initial room
 #define PLAYER_INI_X            1       // Initial tile coordinates
-#define PLAYER_INI_Y            9
+#define PLAYER_INI_Y            10
 
 #define PLAYER_LIFE             5       // Max and starting life gauge
 #define PLAYER_REFILL           1       // Life recharge
 
 // The game is won when both conditions are met. Comment out what you don't need.
-#define PLAYER_NUM_OBJETOS      5       // Objects to get
+#define PLAYER_NUM_OBJETOS      2       // Objects to get
 //#define SCR_FIN               0       // Be in this room...
 //#define PLAYER_FIN_X          6       // ...at this tile
 //#define PLAYER_FIN_Y          3

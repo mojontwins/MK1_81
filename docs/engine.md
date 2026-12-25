@@ -1,5 +1,7 @@
 # MK1_81 engine notes
 
+How the engine works, for those who change it. To make a game, read the [manual](manual.md).
+
 ## The display
 
 `zx81.h` is the only file that knows about the machine.
@@ -52,9 +54,9 @@ With the default values, the highest jump is 9 cells: two tiles and a bit.
 
 ### Graphics
 
-`gfx/tiles.txt` and `gfx/sprites.txt` hold character codes in hexadecimal, 4 rows of 8 digits per tile. Tiles can sit side by side. `ts81.py` also takes PNG files, 32 x 32 pixels per tile, where each 8 x 8 cell must be a ZX81 character. Block graphics always work. Letters and symbols need a ROM: `ts81.py tiles.png tileset.bin rom=zx81.rom`.
+`gfx/tiles.txt` and `gfx/sprites.txt` hold character codes in hexadecimal, 4 rows of 8 digits per tile. Tiles can sit side by side. `ts81` also takes PNG files, 32 x 32 pixels per tile, where each 8 x 8 cell must be a ZX81 character. Block graphics always work. Letters and symbols need a ROM: `ts81.py tiles.png tileset.bin rom=zx81.rom`.
 
-Full screens, `gfx/title.txt` and `gfx/ending.txt`, are 24 rows of 32 characters. `scr81.py` also takes a 256 x 192 PNG.
+Full screens, `gfx/title.txt` and `gfx/ending.txt`, are 24 rows of 32 characters. `scr81` also takes a 256 x 192 PNG.
 
 Up to 32 tiles. Keep those of the map in 0 to 15: it packs better.
 
@@ -138,19 +140,22 @@ Program and variables grow from 16514. The stack (`STACK_SIZE`) and the room buf
 
 ## Tests
 
-    cd tools/emu
-    gcc -O2 -w -o zx81 zx81.c z80.c
-    ./test_core.py zx81.rom
-
-It has a separate model of the engine, in Python. It searches a way to win the demo without being hit, plays it in the emulator, and compares both in every step. Then the game has to be won.
-
     export Z88DK=/path
-    tests/options.py tools/emu/zx81.rom
+    tests/run.sh zx81.rom
 
-This one builds a small game for each option, plays it, checks what happens, and compares every character on screen with what should be there. Add names, as in `boxes jetpac`, to run only those.
+You need a ZX81 ROM, a C compiler and Python 3. Only the tests use Python. It builds every game and then runs:
+
+| | |
+|---|---|
+| `tests/test_core.py` | Has a separate model of the engine. It searches a way to win `games/coins` without being hit, plays it, and compares both in every step, at 50 and 60 Hz |
+| `tests/options.py` | Builds a small game for each option, plays it, checks what happens, and compares every character on screen with what should be there. Leaves the games in `demos/`. Add names, as in `boxes jetpac`, to run only those |
+| `tests/manual.py` | Follows the tutorial of the manual and wins the game |
+| `tools/emu/solve` | Finds a way to win `src` and `games/tower`, running the real program. See the [manual](manual.md#10-testing) |
 
 To play a build by script and take pictures:
 
+    cd tools/emu
+    gcc -O2 -w -o zx81 zx81.c z80.c
     ./zx81 zx81.rom ../../src/game.p 400 -k '120-126:M' -k '170-200:P' -s 390:shot.pgm
 
 | Option | Meaning |

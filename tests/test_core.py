@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 # MTE MK1_81
 # Copyleft 2026 by The Mojon Twins
-"""Plays src/game.p in the emulator and checks it against a model of the player.
+"""Plays games/coins/game.p in the emulator and checks it against a model of the player.
 
-  gcc -O2 -w -o zx81 zx81.c z80.c
-  ./test_core.py zx81.rom
+  tests/run.sh does everything
+  tests/test_core.py zx81.rom
 
 A way to win the game without being hit is searched with the model (engine.h written
 again in Python). The same keys are then played in the game, which must be won too.
 Both must be in the same cell of the same room in every step, at 50 and 60 Hz, and
-drawing must end before the picture starts. Build src/ first.
+drawing must end before the picture starts. Build games/coins first.
 Change the model when you change the movement in engine.h.
 """
 import math, os, re, subprocess, sys
 from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "..", "..", "src")
+SRC = os.path.join(HERE, "..", "games", "coins")
 if len(sys.argv) != 2: sys.exit(__doc__)
 
 text = re.sub(r"//.*", "", open(SRC + "/dev/config.h").read())
@@ -188,7 +188,7 @@ for l in open(SRC + "/dev/game.map"):
 failed = False
 for name, opt in (("50 Hz", []), ("60 Hz", ["-ntsc"])):
 	# The route starts with the first step, so that the enemies are where the model says
-	base = [HERE + "/zx81", sys.argv[1], SRC + "/game.p", str(500 + len(keys) * 5), "-k", "120-126:M", "-from", "121", "-r", ",".join(keys)] + opt
+	base = [HERE + "/../tools/emu/zx81", sys.argv[1], SRC + "/game.p", str(500 + len(keys) * 5), "-k", "120-126:M", "-from", "121", "-r", ",".join(keys)] + opt
 	run = lambda a: subprocess.run(base + a, capture_output=True, text=True).stdout
 	out = run(["-m", sym["_UPD_BEGIN"], "-t", sym["_GPX"], "-t", sym["_GPY"], "-t", sym["_N_PANT"], "-t", sym["_SUCCESS"]])
 	got = [tuple(int(v) & 255 for v in re.findall(r"=(\d+)", l)) for l in out.splitlines() if re.match(r"f\d+ ", l)]

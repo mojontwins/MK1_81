@@ -4,62 +4,53 @@
 
 Rooms are one screen wide and taller than the screen. They scroll vertically inside, and the player flicks from one to the next. Tiles and sprites are 4x4 characters.
 
-**Status: small complete games.** Work in progress, nothing here is final.
-
-| Feature | Status |
-|---|---|
-| Rooms of 8 x 6 to 8 x 16 tiles, flick on the four sides | Done |
-| Vertical scroll, camera, fixed game speed | Done |
-| Side view player: acceleration, variable jump, obstacles, platforms, evil tiles, lives | Done |
-| Enemies on rails, moving platforms, jumping on enemies | Done |
-| Objects, keys, locks, refills, winning | Done |
-| Packed rooms (25 bytes on average) and full screens | Done |
-| Hooks: `custom.h`, `custom_flick.h` | Done |
-| Pushable boxes, top view, firing, jetpac, fanties, animated tiles, pick-ups | Done, off by default |
-| Sample game and manual | Next |
-| MSC4 scripting, rooms wider than the screen, game builder | After version 1 |
-
 ## Try it
 
-`src/game.p` is a small demo with six rooms: get the five coins. There is a key, and a lock. It starts by itself when loaded, on a ZX81 or TS1000 with 16K.
+| Game | |
+|---|---|
+| `games/tower/game.p` | *Coin Tower*. 18 rooms, 10 coins, and a way out at the top. Pushable boxes, moving platforms, fanties |
+| `games/coins/game.p` | Six rooms and five coins |
+| `demos/*.p` | One room for each option of the engine |
+
+They start by themselves when loaded, on a ZX81 or TS1000 with 16K.
 
 | Keys | |
 |---|---|
 | O, P or 5, 8 | Left, right |
-| M, Q, SPACE, NEWLINE, 7 or 0 | Jump. Hold for a higher jump |
-
-`demos/` has one small room for each option of the engine. They use the same keys, plus Q and A for up and down. With `firing`, `fanties` and `top_view`, M fires; jump is Q in the first two.
+| M, SPACE, NEWLINE or 0 | Jump, or fire in `firing`, `fanties` and `top_view`. Hold for a higher jump |
+| Q or 7, A or 6 | Up, down. Q also jumps |
 
 ## Make your game
 
-1. Copy `src/`.
-2. Edit `dev/config.h`: map size, starting point, physics, tile behaviours.
-3. Replace the graphics and screens in `gfx/`, `map/mapa.txt` and `enems/enems.txt`.
-4. Run `comp.bat` (Windows) or `comp.sh` (Linux). It prints how much memory is left and writes `game.p`.
+1. Unpack `env/z88dk10-orig.zip` in `C:\`. Nothing else has to be installed. On Linux, run `tools/linux/make_z88dk.sh FOLDER` instead.
+2. Copy `src/`, which is a very small game.
+3. Run `comp.bat`, or `comp.sh` on Linux, and load `game.p` in an emulator.
+4. Follow the [manual](docs/manual.md). It starts with a complete game, step by step.
 
-See [docs/engine.md](docs/engine.md) for formats, limits and how the engine works, and [docs/ult81.md](docs/ult81.md) for the compression.
+## What it does
 
-### What you need
+- Rooms of 8 x 6 to 8 x 16 tiles with vertical scroll, flicking on the four sides.
+- Side view, with jump or jetpac, or top view.
+- Enemies on rails, moving platforms, fanties, jumping on enemies, firing.
+- Objects, keys and locks, refills, pick-ups, pushable boxes, animated tiles.
+- Rooms packed in 25 bytes on average, enemies included.
+- Your own code, with the hooks of MK1.
 
-- Python 3, for the converters.
-- z88dk 1.10, the one MK1v32 uses.
-  - Windows: `env/z88dk10-orig.zip` from MK1v32, unpacked in `C:\z88dk10-orig`.
-  - Linux: `tools/linux/make_z88dk.sh` builds it. Then `Z88DK=/path src/comp.sh`.
-
-`comp.bat` has not been tested yet: this was developed on Linux.
+After version 1: rooms wider than the screen, MSC4 scripting, and an application to build games.
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
-| `src/dev` | `config.h`, `custom.h`, `custom_flick.h` and `screens.h` are yours. The rest is the engine |
-| `src/gfx`, `src/map`, `src/enems` | Assets of the demo. Graphics are from *Nanako in Classic Japanese Monster Castle 81* and *Uwol 81* |
-| `src/utils` | Converters |
-| `tools/emu` | Headless ZX81 emulator and regression test. You need a ZX81 ROM |
-| `tools/linux` | z88dk 1.10 for Linux |
-| `tests` | A test for each option. It also builds the games in `demos` |
-| `demos` | One `.p` per option, to try them |
-| `docs` | Documentation |
+| `src` | The skeleton: engine, converters and a two-room game. Copy it to start |
+| `games` | Sample games. They use the converters in `src/utils` |
+| `demos` | One `.p` per option |
+| `docs` | [Manual](docs/manual.md), [engine notes](docs/engine.md) and [compression](docs/ult81.md) |
+| `env` | z88dk 1.10 for Windows |
+| `tools` | Headless ZX81 emulator, a program which finds out if a game can be won, and z88dk for Linux |
+| `tests` | Only for those who change the engine |
+
+Graphics are from *Nanako in Classic Japanese Monster Castle 81* and *Uwol 81*. z88dk has its own licence.
 
 ## Licence
 

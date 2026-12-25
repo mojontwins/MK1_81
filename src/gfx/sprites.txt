@@ -1,4 +1,4 @@
-; 4x4 characters per cell. See utils/ts81.py
+; 4x4 characters per cell. See utils/ts81.c
 
 ; 0 to 3: player, facing right. Three steps and air
 86808092 86808092 86808092 86808092

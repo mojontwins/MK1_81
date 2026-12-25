@@ -1,0 +1,77 @@
+; Enemies and hotspots. Coordinates are tiles, from 0, 0
+;
+; enemy TYPE X1 Y1 X2 Y2 [STEPS]     Starts at X1, Y1. STEPS per cell: 1 (default), 2 or 4
+;                                    Types 1 to 3: enemies. 4: platform. 5: fanty
+; object X Y / key X Y / refill X Y  One per room
+
+; The top. The exit is in room 0
+
+room 0
+
+room 1
+	enemy 1 6 6 1 6 2
+
+room 2
+	object 2 2
+	enemy 5 6 1 6 1
+
+room 3
+	object 6 3
+	enemy 5 1 1 1 1
+
+room 4
+	refill 3 2
+	enemy 1 6 6 1 6 2
+
+room 5
+	key 1 3
+	enemy 3 6 10 2 10 2
+	enemy 2 1 5 6 5 2
+
+room 6
+	object 1 7
+	enemy 2 6 5 1 5
+
+room 7
+	key 3 4
+	enemy 4 2 9 5 9 2
+
+room 8
+	object 1 3
+	enemy 1 5 5 2 5 2
+
+room 9
+	object 1 3
+	enemy 3 5 2 5 6 2
+
+room 10
+	object 6 3
+	enemy 1 2 5 5 5 2
+
+room 11
+	object 6 5
+	enemy 3 6 10 2 10 2
+
+room 12
+	object 1 10
+	enemy 2 6 1 6 7 2
+
+room 13
+	key 3 2
+	enemy 2 1 8 6 8 2
+
+room 14
+	object 6 4
+	enemy 2 2 6 5 6 2
+
+; The bottom. The game starts in room 15
+
+room 15
+
+room 16
+	refill 3 4
+	enemy 1 1 6 6 6 2
+
+room 17
+	object 6 5
+	enemy 1 6 10 2 10 2

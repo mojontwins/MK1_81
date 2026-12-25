@@ -6,14 +6,20 @@
   Z88DK=/path tests/options.py zx81.rom [NAME...]
 
 The games are left in demos/, to be played too. Needs tools/emu/zx81 (see
-tools/emu/test_core.py). In every test, the room on screen must be exactly its tiles
+tests/run.sh). In every test, the room on screen must be exactly its tiles
 with the sprites, bullets and counters over it: nothing may be left behind.
 """
 import os, re, shutil, subprocess, sys, tempfile
 
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, TOP + "/src/utils")
-from ts81 import read_txt
+
+
+def read_txt(fn):
+	"""Tiles in a .txt, as utils/ts81.c reads them"""
+	rows = [l.split(";")[0].split() for l in open(fn)]
+	rows = [r for r in rows if r]
+	return [b"".join(bytes.fromhex(rows[i + j][k]) for j in range(4)) for i in range(0, len(rows), 4) for k in range(len(rows[i]))]
+
 
 if len(sys.argv) < 2: sys.exit(__doc__)
 ROM, ONLY = sys.argv[1], sys.argv[2:]

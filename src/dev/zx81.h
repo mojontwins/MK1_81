@@ -620,7 +620,7 @@ void zx81_draw_room (void) {
 	#endasm
 }
 
-// Show a full screen made by scr81.py
+// Show a full screen made by scr81
 void __FASTCALL__ zx81_screen (unsigned char *s) {
 	#asm
 			push hl

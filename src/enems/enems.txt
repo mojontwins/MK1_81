@@ -1,30 +1,12 @@
-; Enemies and hotspots. Coordinates are tiles, from 0, 0. See utils/rooms81.py
+; Enemies and hotspots. Coordinates are tiles, from 0, 0. See utils/rooms81.c
 ;
 ; enemy TYPE X1 Y1 X2 Y2 [STEPS]     Starts at X1, Y1. STEPS per cell: 1 (default), 2 or 4
 ;                                    Types 1 to 3: enemies. 4: platform
 ; object X Y / key X Y / refill X Y  One per room
 
 room 0
-	object 3 5
-	enemy 2 6 1 6 7
+	object 3 4
 
 room 1
-	object 2 5
-	enemy 3 1 7 4 7 2
-
-room 2
-	object 5 9
-	enemy 4 4 10 4 6 2
-
-room 3
-	object 6 3
-	enemy 1 6 10 2 10 2
-
-room 4
-	key 4 6
-	enemy 2 1 8 6 8
-
-room 5
-	object 5 5
-	enemy 2 6 2 6 8
-	enemy 4 1 8 3 8 2
+	object 5 4
+	enemy 1 6 10 5 10 2

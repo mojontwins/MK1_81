@@ -1,4 +1,4 @@
-; 4x4 characters per tile. See utils/ts81.py
+; 4x4 characters per tile. See utils/ts81.c
 ; Numbers follow MK1: 14 is the box, 15 the lock, 16 refill, 17 object, 18 key.
 
 ; 0 background, 1 to 4 obstacles

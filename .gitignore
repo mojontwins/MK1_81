@@ -1,11 +1,13 @@
 # Made by comp.bat / comp.sh
-src/dev/*.bin
-src/dev/rooms.h
-src/dev/*.map
-src/dev/*.err
-src/dev/zcc_opt.def
-src/dev/system/linux/
+**/dev/*.bin
+**/dev/rooms.h
+**/dev/*.map
+**/dev/*.err
+**/dev/zcc_opt.def
+**/dev/system/linux/
 __pycache__/
 tools/emu/zx81
+tools/emu/solve
+**/utils/linux/
 # Never commit the ZX81 ROM
 *.rom

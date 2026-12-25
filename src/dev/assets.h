@@ -3,8 +3,8 @@
 
 extern unsigned char tileset [0];       // 32 tiles, 16 codes each
 extern unsigned char spriteset [0];     // 4x4 cells, 16 codes each
-extern unsigned char rooms [0];         // Packed by rooms81.py: map, enemies, hotspots
-extern unsigned char scr_title [0];     // Full screens, packed by scr81.py
+extern unsigned char rooms [0];         // Packed by rooms81: map, enemies, hotspots
+extern unsigned char scr_title [0];     // Full screens, packed by scr81
 extern unsigned char scr_ending [0];
 
 #asm
