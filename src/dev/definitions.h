@@ -39,7 +39,7 @@ SPRITE sprites [SPR_MAX];
 
 #define UPD_MAX                 8       // Tile changes per step
 
-// Counters: "L05 O00 K0"
+// Counters: "L05 O00 K0 C00"
 #define HUD_LIFE                0
 #ifdef DEACTIVATE_OBJECTS
 	#define HUD_KEYS            4
@@ -48,26 +48,52 @@ SPRITE sprites [SPR_MAX];
 	#define HUD_KEYS            8
 #endif
 #ifdef DEACTIVATE_KEYS
-	#define HUD_W               (HUD_KEYS - 1)
+	#define HUD_PICKUPS         HUD_KEYS
 #else
-	#define HUD_W               (HUD_KEYS + 2)
+	#define HUD_PICKUPS         (HUD_KEYS + 3)
+#endif
+#ifdef ENABLE_PICKUPS
+	#define HUD_W               (HUD_PICKUPS + 3)
+#else
+	#define HUD_W               (HUD_PICKUPS - 1)
 #endif
 
-// Spriteset: 0 to 7 player, 8 to 15 enemies (2 cells per type, 1 to 4), then
-#define SPR_BOOM                16
+// Spriteset: 0 to 7 player, 8 to 15 enemies (2 cells per type, 1 to 4), then types
+// 5 to 7 if they are used, and then the one for killed enemies
+#ifdef ENABLE_CUSTOM_ENEMS
+	#define SPR_BOOM            22
+#else
+	#ifdef ENABLE_FANTIES
+		#define SPR_BOOM        18
+	#else
+		#define SPR_BOOM        16
+	#endif
+#endif
 
 // Special tiles
+#define TILE_BOX                14
 #define TILE_LOCK               15
 #define TILE_HOTSPOTS           16
 
 // Enemies
 #define MAX_ENEMS               3
 #define EN_PLATFORM             4
+#define EN_FANTY                5
 #define EN_BOOM                 8
+#define EN_DEAD                 9       // To come back as a fanty
 
 // What has happened in each room. Bits 0 to 2: enemies killed
 #define ROOM_HOTSPOT            8
 #define ROOM_LOCK               16
+
+// Rows of the player which collide with tiles sideways
+#ifdef PLAYER_MOGGY_STYLE
+	#define BOX_TOP             1
+	#define BOX_BOTTOM          2
+#else
+	#define BOX_TOP             0
+	#define BOX_BOTTOM          3
+#endif
 
 // Player states
 #define EST_NORMAL              0
@@ -77,16 +103,17 @@ typedef struct {
 	signed int x, y;                    // 64 units = 1 cell
 	signed int vx, vy;
 	unsigned char saltando, cont_salto;
-	unsigned char facing;               // 0 = right, 4 = left
+	unsigned char facing;               // 0 = right, 4 = left. Top view, 0, 2, 4, 6: right, left, up, down
 	unsigned char possee;
 	unsigned char estado, ct_estado;
-	unsigned char life, objs, keys;
+	unsigned char life, objs, keys, pickups;
 } INERCIA;
 
 INERCIA player;
 
 unsigned char gpx, gpy;                 // Player position in cells
-unsigned char pad0;
+unsigned char pad0;                     // Keys
+unsigned char pad_this_frame;           // Those pressed in this step, but not in the last one
 unsigned char n_pant, on_pant, x_pant, y_pant;
 unsigned char cam_y;
 unsigned char playing;
@@ -132,6 +159,42 @@ unsigned int en_spr;
 		defb 0
 #endasm
 
+#ifdef ENABLE_FANTIES
+	extern unsigned int fanties [0];    // For each enemy: x, vx, y, vy. 64 = 1 cell
+	unsigned int fanty_a, fanty_na;     // Acceleration, and - acceleration
+	#asm
+		._fanties
+			defs 8 * 3
+	#endasm
+#endif
+
+#ifdef PLAYER_CAN_FIRE
+	// Bullets, 8 bytes each: active, x, y, mx, my, address (0 = not drawn), what was there
+	extern unsigned char bullets [0];
+	#asm
+		._bullets
+			defs 8 * MAX_BULLETS
+	#endasm
+
+	#if ENEMS_LIFE_GAUGE > 1
+		unsigned char en_life [MAX_ENEMS];
+	#endif
+#endif
+
+#ifdef ENABLE_ANIMATED_TILES
+	unsigned char ta_n;
+	unsigned char ta_p [TILANIM_PERIOD];    // y * 8 + x
+#endif
+
+#ifdef ENABLE_PICKUPS
+	#define PICKUPS_MAX         16
+	unsigned char pk_n, pk_left;            // In this room: how many, and not got yet
+	unsigned char pk_p [PICKUPS_MAX];       // y * 8 + x
+	unsigned int room_pickups [MAX_SCREENS];    // A bit for each one, 1 = got
+#endif
+
+unsigned int seed;
+
 // Hotspot of the room, and the tile under it
 unsigned char hs_t, hs_x, hs_y, hs_under;
 
@@ -139,7 +202,12 @@ unsigned char hs_t, hs_x, hs_y, hs_under;
 unsigned char rda, rdb, rdc, rdx, rdy, gpit;
 unsigned char cx1, cx2, cy1, cy2;
 unsigned char _x, _y, _t;
+unsigned int gp_gen;
 
 // For custom.h, which is included before engine.h
 void set_map_tile (unsigned char x, unsigned char y, unsigned char t, unsigned char n);
 unsigned char attr (unsigned char x, unsigned char y);
+
+// Used before they are defined
+void bullets_check (void);
+void fanty_init (void);

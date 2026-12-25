@@ -21,9 +21,10 @@ The main loop calls it first and runs the game logic afterwards. Logic may take 
 | Free per frame, 60 Hz | 9,530 |
 | `zx81_update`, most in a game of the demo | 7,270 |
 | `zx81_update`, 4 sprites, HUD and 2 tile changes | 9,482 |
+| `zx81_update`, all the options below at once, 3 bullets | 10,543 |
 | Logic, player and 3 enemies | about 18,000 |
 
-With `STEP_FRAMES` 3, all of it fits at 50 and 60 Hz. At 60 Hz drawing has no room left: more work per step will flicker there.
+With `STEP_FRAMES` 3, all of it fits at 50 Hz, with every option on. At 60 Hz the first two drawing cases fit. With three fanties, bullets, boxes, pick-ups and animated tiles together, some steps draw for too long there, which can flicker, and about one step in four takes 4 frames instead of 3.
 
 Entering a room takes about 9 frames at 50 Hz.
 
@@ -60,7 +61,8 @@ Up to 32 tiles. Keep those of the map in 0 to 15: it packs better.
 | Tile | |
 |---|---|
 | 0 | Background. An open lock becomes this |
-| 14 | Reserved for the pushable box |
+| 10 to 13, 20 to 31 | Animated pairs, if you use them. See below |
+| 14 | Pushable box, with `PLAYER_PUSH_BOXES` |
 | 15 | Lock |
 | 16, 17, 18 | Refill, object, key |
 
@@ -73,6 +75,10 @@ Up to 32 tiles. Keep those of the map in 0 to 15: it packs better.
 | 8 and 9, 10 and 11, 12 and 13 | Enemies type 1, 2 and 3 |
 | 14 and 15 | Type 4, the platform |
 | 16 | Enemy killed |
+
+With fanties, 16 and 17 are the fanty and the killed enemy is 18. With custom enemies, types 5, 6 and 7 are 16 to 21 and the killed enemy is 22.
+
+In top view the player uses two cells per direction: 0 and 1 right, 2 and 3 left, 4 and 5 up, 6 and 7 down.
 
 ### Map
 
@@ -92,7 +98,8 @@ That is an object at tile 2, 5, and an enemy of type 3 which starts at 1, 7, goe
 
 - Three enemies and one hotspot per room.
 - Enemies move along one axis. Types 1 to 3 hurt. Type 4 is a platform, and should not go above row 1.
-- They ignore the map.
+- They ignore the map. With `PLAYER_PUSH_BOXES`, they turn back at obstacles.
+- Type 5 is a fanty, with `ENABLE_FANTIES`. It only uses the starting point.
 - A room starts again when the player enters, but dead enemies, hotspots and open locks are remembered in `room_flags`.
 
 ### Behaviours
@@ -101,8 +108,29 @@ That is an object at tile 2, 5, and an enemy of type 3 which starts at 1, 7, goe
 |---|---|
 | 0 | Walkable |
 | 1 | Kills |
+| 2 | Hides the player from fanties |
 | 4 | Platform: only stops the player when falling |
 | 8 | Obstacle |
+| 64 | Pick-up, with `ENABLE_PICKUPS` |
+
+## Options
+
+All of them are in `config.h`, off by default. Each has a room to play in `demos/`.
+
+| Option | What it does |
+|---|---|
+| `PLAYER_PUSH_BOXES` | Tile 14 moves one tile when pushed, if the next one is free: no obstacle, hotspot or enemy. Boxes do not fall, and are back in place when the room is entered again |
+| `PLAYER_MOGGY_STYLE` | Top view, four directions. No gravity or jump. `FAKE_SIDE_VIEW` uses only the left and right cells |
+| `PLAYER_CAN_FIRE` | Bullets are one character, `BULLET_CHAR`. One shot per key press. `ENEMS_LIFE_GAUGE` is how many it takes to kill an enemy. In side view, set `BUTTON_JUMP` to `sp_UP`, or the same key jumps and fires |
+| `PLAYER_HAS_JETPAC` | Instead of `PLAYER_HAS_JUMP` |
+| `JUMP_DOWN_PLATFORM` | Press down to go through a platform |
+| `ENABLE_FANTIES` | Type 5 flies to the player through walls, and goes away while he is behind a tile with behaviour 2 |
+| `RANDOM_RESPAWN` | Killed enemies come back as fanties after a while |
+| `ENABLE_ANIMATED_TILES` | Tiles go in pairs, starting at this one. Put the even one in the map. At most `TILANIM_PERIOD` per room, one is changed each step |
+| `ENABLE_PICKUPS` | Tiles with behaviour 64 are got by touching them, up to 16 per room. They are remembered, and may be animated. `PLAYER_NUM_PICKUPS` is how many you need to win, with any other condition you set |
+| `PLAYER_WRAP_X` | The left and right sides of a room are connected |
+
+Bullets kill all enemies but platforms.
 
 ## Memory
 
@@ -115,6 +143,11 @@ Program and variables grow from 16514. The stack (`STACK_SIZE`) and the room buf
     ./test_core.py zx81.rom
 
 It has a separate model of the engine, in Python. It searches a way to win the demo without being hit, plays it in the emulator, and compares both in every step. Then the game has to be won.
+
+    export Z88DK=/path
+    tests/options.py tools/emu/zx81.rom
+
+This one builds a small game for each option, plays it, checks what happens, and compares every character on screen with what should be there. Add names, as in `boxes jetpac`, to run only those.
 
 To play a build by script and take pictures:
 
@@ -129,6 +162,8 @@ To play a build by script and take pictures:
 | `-r KEYS,KEYS,...` | Change keys each time the first `-m` is passed |
 | `-from F` | Start measuring at frame F |
 | `-ntsc` | 60 Hz |
+| `-n N` | Stop when the first `-m` has been passed N times |
+| `-d ADDR:LENGTH` | Dump memory at the end |
 
 It emulates SLOW mode with 16K. No tape, FAST display or sound.
 

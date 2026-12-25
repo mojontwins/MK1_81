@@ -231,6 +231,15 @@ void zx81_forget (void) {
 			ld   (hl), a
 			add  hl, de
 			djnz forget_loop
+
+		#ifdef PLAYER_CAN_FIRE
+				ld   hl, _bullets
+				ld   b, 8 * MAX_BULLETS
+			.forget_bullets
+				ld   (hl), a
+				inc  hl
+				djnz forget_bullets
+		#endif
 	#endasm
 }
 
@@ -293,6 +302,30 @@ void zx81_update (void) {
 			ld   bc, HWIDTH
 			ldir
 		.rest_hud_done
+
+			// Restore bullets, from last to first
+		#ifdef PLAYER_CAN_FIRE
+				ld   hl, _bullets + 8 * MAX_BULLETS - 1
+				ld   b, MAX_BULLETS
+			.rest_bullets
+				ld   c, (hl)
+				dec  hl
+				ld   d, (hl)
+				dec  hl
+				ld   e, (hl)
+				ld   a, d
+				or   a
+				jr   z, rest_bullets_next
+				ld   a, c
+				ld   (de), a
+				inc  hl
+				ld   (hl), 0
+				dec  hl
+			.rest_bullets_next
+				ld   de, -6
+				add  hl, de
+				djnz rest_bullets
+		#endif
 
 			// Restore sprites
 			ld   hl, _sprites + 3
@@ -390,6 +423,44 @@ void zx81_update (void) {
 			add  hl, bc
 			pop  bc
 			djnz draw_loop
+
+			// Bullets
+		#ifdef PLAYER_CAN_FIRE
+				ld   hl, _bullets
+				ld   b, MAX_BULLETS
+			.draw_bullets
+				push bc
+				ld   a, (hl)
+				or   a
+				jr   z, draw_bullets_none
+				inc  hl
+				ld   c, (hl)
+				inc  hl
+				ld   a, (hl)
+				inc  hl
+				inc  hl
+				inc  hl
+				push hl
+				call cell_addr
+				ex   de, hl
+				pop  hl
+				ld   (hl), e
+				inc  hl
+				ld   (hl), d
+				inc  hl
+				ld   a, (de)
+				ld   (hl), a
+				ld   a, BULLET_CHAR
+				ld   (de), a
+				inc  hl
+				jr   draw_bullets_next
+			.draw_bullets_none
+				ld   de, 8
+				add  hl, de
+			.draw_bullets_next
+				pop  bc
+				djnz draw_bullets
+		#endif
 
 			// HUD, over everything. Restored first
 			ld   a, (_cam_y)
@@ -679,6 +750,10 @@ void pad_read (void) {
 		.pad_next
 			inc  hl
 			djnz pad_loop
+			ld   a, (_pad0)                 // 0 only if it is 0 now and was 1
+			cpl
+			or   e
+			ld   (_pad_this_frame), a
 			ld   a, e
 			ld   (_pad0), a
 			ret
@@ -702,4 +777,39 @@ void pad_read (void) {
 void wait_fire (void) {
 	do { zx81_wait (1); pad_read (); } while ((pad0 & sp_FIRE) == 0);
 	do { zx81_wait (1); pad_read (); } while (pad0 & sp_FIRE);
+}
+
+// Pseudo-random number, 0 to 255
+unsigned char rand (void) {
+	#asm
+			ld   hl, (_seed)
+			ld   a, h
+			rra
+			ld   a, l
+			rra
+			xor  h
+			ld   h, a
+			ld   a, l
+			rra
+			ld   a, h
+			rra
+			xor  l
+			ld   l, a
+			xor  h
+			ld   h, a
+			ld   (_seed), hl
+			ld   l, h
+			ld   h, 0
+	#endasm
+}
+
+// Different in each game. Never 0
+void srand_frames (void) {
+	#asm
+			ld   hl, (FRAMES)
+			ld   a, l
+			or   1
+			ld   l, a
+			ld   (_seed), hl
+	#endasm
 }

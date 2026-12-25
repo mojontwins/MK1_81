@@ -15,7 +15,8 @@ Rooms are one screen wide and taller than the screen. They scroll vertically ins
 | Objects, keys, locks, refills, winning | Done |
 | Packed rooms (25 bytes on average) and full screens | Done |
 | Hooks: `custom.h`, `custom_flick.h` | Done |
-| Pushable boxes, top view, firing, jetpac, fanties, animated tiles, pick-ups | Next |
+| Pushable boxes, top view, firing, jetpac, fanties, animated tiles, pick-ups | Done, off by default |
+| Sample game and manual | Next |
 | MSC4 scripting, rooms wider than the screen, game builder | After version 1 |
 
 ## Try it
@@ -26,6 +27,8 @@ Rooms are one screen wide and taller than the screen. They scroll vertically ins
 |---|---|
 | O, P or 5, 8 | Left, right |
 | M, Q, SPACE, NEWLINE, 7 or 0 | Jump. Hold for a higher jump |
+
+`demos/` has one small room for each option of the engine. They use the same keys, plus Q and A for up and down. With `firing`, `fanties` and `top_view`, M fires; jump is Q in the first two.
 
 ## Make your game
 
@@ -54,6 +57,8 @@ See [docs/engine.md](docs/engine.md) for formats, limits and how the engine work
 | `src/utils` | Converters |
 | `tools/emu` | Headless ZX81 emulator and regression test. You need a ZX81 ROM |
 | `tools/linux` | z88dk 1.10 for Linux |
+| `tests` | A test for each option. It also builds the games in `demos` |
+| `demos` | One `.p` per option, to try them |
 | `docs` | Documentation |
 
 ## Licence

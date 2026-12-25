@@ -13,10 +13,14 @@ void main (void) {
 		playing = 1;
 		maincounter = 0;
 		init_player ();
+		srand_frames ();
 		success = 0;
 		hud_dirty = 1;
 		for (gpit = 0; gpit < MAX_SCREENS; gpit ++) {
 			room_flags [gpit] = 0;
+			#ifdef ENABLE_PICKUPS
+				room_pickups [gpit] = 0;
+			#endif
 		}
 
 		#ifdef ENABLE_CUSTOM_CODE
@@ -43,8 +47,17 @@ void main (void) {
 				if (player_move_override () == 0)
 			#endif
 				move ();
+
+			#ifdef PLAYER_CAN_FIRE
+				bullets_move ();
+			#endif
+
 			enems_move ();
 			hotspots_do ();
+
+			#ifdef ENABLE_ANIMATED_TILES
+				tilanims_do ();
+			#endif
 
 			flick_screen ();
 			if (n_pant != on_pant) {

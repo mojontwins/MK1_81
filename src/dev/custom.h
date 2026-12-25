@@ -21,8 +21,8 @@
 #ifdef ENABLE_CUSTOM_ENEMS
 	void extra_enems_move (void) {
 		// Enemies of type 5 to 7. Move en_x, en_y (cells). en_1, en_2 are its limits.
-		// en_m is yours. It is drawn with cells 6 + 2 * type of the spriteset,
-		// so types 5 to 7 use 16 to 21: change SPR_BOOM in definitions.h
+		// en_m is yours. It is drawn with cells 6 + 2 * type of the spriteset:
+		// 16 and 17, 18 and 19, 20 and 21. The one for killed enemies is then 22.
 	}
 #endif
 
