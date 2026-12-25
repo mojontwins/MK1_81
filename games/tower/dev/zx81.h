@@ -284,6 +284,10 @@ void __FASTCALL__ zx81_wait (unsigned char n) {
 // One step of the display. Waits until STEP_FRAMES pictures have been shown since
 // the last call AND a picture has just ended, then draws everything in the margin.
 void zx81_update (void) {
+	#ifdef ACTIVATE_SCRIPTING
+		sc_direct = 0;
+	#endif
+
 	#asm
 			ld   hl, _isrc
 			ld   a, (hl)
@@ -490,6 +494,22 @@ void zx81_update (void) {
 
 // Queue a tile change for the next zx81_update
 void zx81_set_tile (unsigned char x, unsigned char y, unsigned char t) {
+	#ifdef ACTIVATE_SCRIPTING
+		// The room has just been drawn, and there is nothing over it
+		if (sc_direct) {
+			_x = x; _y = y; _t = t;
+			#asm
+					ld   a, (__x)
+					ld   e, a
+					ld   a, (__y)
+					ld   d, a
+					ld   a, (__t)
+					call draw_tile
+			#endasm
+			return;
+		}
+	#endif
+
 	if (upd_n == UPD_MAX) {
 		zx81_update ();
 	}

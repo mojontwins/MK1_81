@@ -1,0 +1,9 @@
+# The script of the game. It is only used with ACTIVATE_SCRIPTING, in config.h.
+# See docs/scripting.md
+
+ENTERING GAME
+	IF TRUE
+	THEN
+		$1 = 0
+	END
+END

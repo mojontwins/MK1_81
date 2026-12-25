@@ -26,6 +26,12 @@
 	}
 #endif
 
+#ifdef ACTIVATE_SCRIPTING
+	void do_extern_action (unsigned char n, unsigned char m) {
+		// EXTERN n, m in the script
+	}
+#endif
+
 #ifdef ENABLE_CUSTOM_CODE
 	void entering_game (void) {
 		// Before the first room

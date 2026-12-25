@@ -193,6 +193,11 @@ unsigned int en_spr;
 	unsigned int room_pickups [MAX_SCREENS];    // A bit for each one, 1 = got
 #endif
 
+#ifdef ACTIVATE_SCRIPTING
+	unsigned char flags [MAX_FLAGS];    // $n in the script
+	unsigned char sc_direct;            // Entering a room: tiles are drawn at once
+#endif
+
 unsigned int seed;
 
 // Hotspot of the room, and the tile under it
@@ -210,4 +215,5 @@ unsigned char attr (unsigned char x, unsigned char y);
 
 // Used before they are defined
 void bullets_check (void);
+void player_frame (void);
 void fanty_init (void);

@@ -1,0 +1,119 @@
+# THE LAMP. A game made with its script
+# MTE MK1_81 - Copyleft 2026 by The Mojon Twins
+
+ITEM SLOT = 1
+ITEM EMPTY = 0
+TEXT WIDTH = 24
+
+ALIAS %CARRYING = 1         # Tile of what the player has, 0 = nothing
+ALIAS %LAMP_GOT = 2
+ALIAS %GATE = 3             # Open, the box is on the plate
+ALIAS %LEVER = 4            # Down
+ALIAS %MET = 5              # The wizard has told what he wants
+
+# Tiles: 8 wizard, 9 lamp, 10 plate, 11 lever, 12 gate, 13 portal, 14 box
+
+# ----------------------------------------------------------------------------
+# Room 3: the wizard
+
+PRESS FIRE AT SCREEN 3
+	IF PLAYER TOUCHES 4, 10
+	IF %CARRYING = 9
+	THEN
+		TEXT BOX "MY LAMP! NOW I CAN SEE WHERE I PUT MY GLASSES. THANK YOU."
+		WIN GAME
+	END
+
+	IF PLAYER TOUCHES 4, 10
+	IF %MET = 1
+	THEN
+		TEXT BOX "NO LAMP, NO PARTY. IT IS UP THERE, ON THE RIGHT."
+		BREAK
+	END
+
+	IF PLAYER TOUCHES 4, 10
+	THEN
+		%MET = 1
+		TEXT BOX "HELLO. I AM A WIZARD AND I HAVE LOST MY LAMP.|BRING IT TO ME. BOXES ARE HEAVY AND LEVERS ARE USEFUL. PRESS A TO USE THINGS."
+	END
+END
+
+# ----------------------------------------------------------------------------
+# Room 4: a box on the plate opens the gate. It has to stay so
+
+ENTERING SCREEN 4
+	IF %GATE = 1
+	THEN
+		SET TILE 3, 10 = 0
+		SET TILE 5, 10 = 14
+		CALL OPEN_GATE
+	END
+END
+
+SUB OPEN_GATE
+	IF TRUE
+	THEN
+		SET TILE 6, 9 = 0
+		SET TILE 6, 10 = 0
+	END
+END
+
+ON TILE PUSHED
+	IF MOVED_TILE = 10
+	THEN
+		%GATE = 1
+		PAUSE 10
+		CALL OPEN_GATE
+	END
+END
+
+# ----------------------------------------------------------------------------
+# Room 2: the lamp
+
+ENTERING SCREEN 2
+	IF %LAMP_GOT = 1
+	THEN
+		SET TILE 6, 4 = 0
+	END
+END
+
+SPECIAL TILE TOUCHED
+	IF TN = 9
+	THEN
+		GET ITEM SET %LAMP_GOT
+		TEXT BOX "THE LAMP! IT IS STILL WARM."
+	END
+END
+
+# ----------------------------------------------------------------------------
+# Room 1: a lever opens the way to room 0
+
+ENTERING SCREEN 1
+	IF %LEVER = 1
+	THEN
+		SET TILE 0, 10 = 0
+		SET TILE 3, 4 = 15
+	END
+END
+
+PRESS FIRE AT SCREEN 1
+	IF PLAYER TOUCHES 3, 4
+	IF %LEVER = 0
+	THEN
+		%LEVER = 1
+		SET TILE 3, 4 = 15
+		SHOW
+		PAUSE 25
+		SET TILE 0, 10 = 0
+	END
+END
+
+# ----------------------------------------------------------------------------
+# Room 0: the portal goes back to the wizard
+
+PRESS FIRE AT SCREEN 0
+	IF PLAYER TOUCHES 2, 10
+	THEN
+		WARP TO 3, 1, 10
+	END
+END

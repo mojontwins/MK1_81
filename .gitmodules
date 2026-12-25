@@ -1,0 +1,4 @@
+[submodule "msc4"]
+	path = msc4
+	url = https://github.com/mojontwins/msc4
+	branch = zx81

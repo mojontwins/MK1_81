@@ -217,6 +217,10 @@ void draw_scr (void) {
 	#ifdef ENABLE_CUSTOM_CODE
 		entering_screen ();
 	#endif
+
+	#ifdef MSC_ENTERING
+		script_entering ();
+	#endif
 }
 
 void player_hit (void) {
@@ -278,6 +282,13 @@ void player_hit (void) {
 				}
 			}
 		}
+
+		#ifdef MSC_TILE_PUSHED
+			sc_pushed = 1;
+			moved_tile = map_buff [(rdy << 3) + rdx];
+			moved_x = rdx;
+			moved_y = rdy;
+		#endif
 
 		set_map_tile (cx1, cy1, 0, comportamiento_tiles [0]);
 		set_map_tile (rdx, rdy, TILE_BOX, comportamiento_tiles [TILE_BOX]);
@@ -801,6 +812,14 @@ void flick_screen (void) {
 #endif
 
 void enem_dies (void) {
+	#ifdef MSC_KILLED
+		sc_killed ++;
+	#endif
+
+	#ifdef MSC_KILLS_ENEMY
+		script (SC_KILLS_ENEMY);
+	#endif
+
 	#ifndef RESPAWN_ON_ENTER
 		room_flags [n_pant] |= 1 << enit;
 	#endif
@@ -828,6 +847,15 @@ void enem_dies (void) {
 
 // The player touches enemy en_*
 void enem_touched (void) {
+	// Once per collision, not in every step of it
+	#ifdef MSC_ENEMY_TOUCHED
+		rda = maincounter - sc_touch [enit];
+		sc_touch [enit] = maincounter;
+		if (rda != 1) {
+			script (SC_ENEMY_TOUCHED);
+		}
+	#endif
+
 	#if defined (PLAYER_KILLS_ENEMIES) && !defined (PLAYER_MOGGY_STYLE)
 		if (player.vy > 0 && gpy < en_y
 		#ifdef PLAYER_MIN_KILLABLE
@@ -1270,10 +1298,18 @@ void hotspots_do (void) {
 		}
 	}
 
+	#ifdef ACTIVATE_SCRIPTING
+		hotspot_t = hs_t;
+	#endif
+
 	hs_t = 0;
 	room_flags [n_pant] |= ROOM_HOTSPOT;
 	set_map_tile (hs_x >> 2, hs_y >> 2, hs_under, comportamiento_tiles [hs_under]);
 	hud_dirty = 1;
+
+	#ifdef MSC_GOT_SOMETHING
+		script (SC_GOT_SOMETHING);
+	#endif
 }
 
 // Is the game won?
@@ -1303,7 +1339,7 @@ unsigned char win_condition (void) {
 	#endif
 
 	#if !defined (PLAYER_NUM_OBJETOS) && !defined (SCR_FIN) && !defined (PLAYER_NUM_PICKUPS)
-		return 0;                       // Never. Set playing and success in custom.h
+		return 0;                       // Never. With a script, or playing and success in custom.h
 	#else
 		return 1;
 	#endif

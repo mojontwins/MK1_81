@@ -27,7 +27,7 @@ STEP0 = 121                                 # Keys go one per step from this fra
 
 
 class Game:
-	def __init__(self, name, options="", off="", values={}, map="", size=(1, 1), enems="", tiles={}, beh={}, sprites=None, start=(1, 10), custom=None):
+	def __init__(self, name, options="", off="", values={}, map="", size=(1, 1), enems="", tiles={}, beh={}, sprites=None, start=(1, 10), custom=None, script=None):
 		self.name, self.values = name, dict(values)
 		d = self.dir = tempfile.mkdtemp()
 		shutil.copytree(TOP + "/src", d + "/src")
@@ -65,6 +65,7 @@ class Game:
 				assert a in s
 				s = s.replace(a, a + "\n" + b, 1)
 			open(d + "/src/dev/custom.h", "w").write(s)
+		if script: open(d + "/src/script/script.spt", "w").write(script)
 		r = subprocess.run([d + "/src/comp.sh"], capture_output=True, text=True)
 		bad = [l for l in (r.stdout + r.stderr).split("\n") if re.search("warning:|error|DOES NOT", l, re.I) and not re.search("ld.so|Unreachable", l)]    # One room has nowhere to flick to
 		if r.returncode or bad: sys.exit("%s does not build:\n%s" % (name, "\n".join(bad) or r.stderr[-1500:]))
@@ -79,6 +80,8 @@ class Game:
 
 	def play(self, keys, *watch, opt=[]):
 		"""What there is in each step, before the keys of that step"""
+		if len(watch) > 12:                     # The emulator watches a few at a time
+			return [a + b for a, b in zip(self.play(keys, *watch[:12], opt=opt), self.play(keys, *watch[12:], opt=opt))]
 		a = []
 		for w in watch:
 			n, o = (w, 0) if isinstance(w, str) else w
@@ -370,6 +373,170 @@ def jump_down():
 	r = g.play(keys("10 2A 20 2A 20 40O 6"), "gpx")
 	x = [s[0] for s in r]
 	check(g.name, "and the other way", any(b > a + 20 for a, b in zip(x, x[1:])))
+	return g
+
+
+@test
+def scripting():
+	"""Every condition, command and variable of the ZX81's MSC4, by what it leaves in the flags"""
+	# A clause for each condition: what should be true sets a bit in $1, and what should not, in $2
+	good = ["1 = 1", "1 < 2", "2 > 1", "2 >= 2", "2 <= 2", "1 <> 2", "PLAYER TOUCHES 1, 10", "PLAYER IN_X 4, 9", "PLAYER IN_Y 40, 40", "PLAYER NOT FALLING",
+		"PLAYER STILL", "TILE AT 0, 0 = 1", "BEH AT 0, 0 = 8", "$20 = 0", "NPANT = 0", "TX = 1", "TY = 10", "TN = 0", "200 > 100", "PX = 4", "PY = 40"]
+	bad = ["1 = 2", "2 < 1", "2 < 2", "1 > 1", "1 >= 2", "1 <> 1", "PLAYER TOUCHES 2, 10", "PLAYER TOUCHES 1, 9", "PLAYER IN_X 5, 9", "PLAYER IN_X 1, 3", "PLAYER FALLING", "100 > 200"]
+	any_ = "".join("\tIF %s\n\tTHEN\n\t\tINC $%d 1\n\tEND\n" % (c, f) for f, l in ((1, good), (2, bad)) for c in l)
+	script = """
+ITEM SLOT = 30
+ALIAS %%A = 3
+ENTERING GAME
+	IF TRUE
+	THEN
+		%%A = 5
+		INC %%A 3
+		DEC %%A 1
+		$4 = %%A
+		$5 = 6
+		$$5 = 44
+		$7 = $$5
+		SUB $4 2
+		CALL S
+	END
+	IF 1 = 1
+	IF 1 = 2
+	THEN
+		$8 = 99
+	END
+END
+SUB S
+	IF TRUE
+	THEN
+		INC $9 1
+	END
+END
+ENTERING ANY
+%s	IF TRUE
+	THEN
+		SET TILE 5, 5 = 1
+		$10 = TILE AT 5, 5
+		$11 = BEH AT 5, 5
+		SET BEH 6, 6 = 128
+		$12 = BEH AT 6, 6
+		DECOS
+			2, 5, 2
+			3, 5, 3
+		END
+		$13 = TILE AT 3, 5
+		OBJS = 3
+		DEC LIFE 2
+		$14 = LIFE
+		EXTERN 7, $9
+		CALL S
+		PRINT TILE 6, 5 = 0
+	END
+	IF PARAM > 4
+	THEN
+		INC $16 1
+		RERUN 4
+	END
+	IF PARAM = 4
+	THEN
+		INC $17 1
+		BREAK
+	END
+	IF TRUE
+	THEN
+		$8 = 98
+	END
+END
+PLAYER GOT SOMETHING
+	IF HOTSPOT = 3
+	THEN
+		INC $18 1
+	END
+END
+PLAYER KILLS ENEMY
+	IF TRUE
+	THEN
+		$19 = EN_T
+		$20 = EN_N
+		$21 = KILLED
+	END
+END
+ON ENEMY TOUCHED
+	IF TRUE
+	THEN
+		INC $22 1
+	END
+END
+PRESS FIRE AT ANY
+	IF TRUE
+	THEN
+		INC $23 1
+	END
+END
+PRESS FIRE AT SCREEN 0
+	IF TRUE
+	THEN
+		INC $24 1
+		RECHARGE
+		$25 = LIFE
+	END
+END
+""" % any_
+	g = Game("scripting", "ACTIVATE_SCRIPTING PLAYER_CAN_FIRE", "PLAYER_NUM_OBJETOS", {"BUTTON_JUMP": "sp_UP"}, map=ROOM % "10000001", script=script,
+		enems="room 0\nrefill 3 10\nenemy 3 6 10 5 10 4\nenemy 2 1 4 3 4 2\n",
+		custom={"// EXTERN n, m in the script": "\t\tflags [15] = n + m;"})
+	k = keys("4 1A 3 1A 3 20P 1M 40 30P 20")
+	f = lambda n: ("flags", n)
+	r = g.play(k, *[f(i) for i in range(26)], ("player", 15), ("player", 14), opt=[])
+	s = r[2]
+	n = 2                                       # ENTERING ANY runs twice, because of RERUN
+	# The second time, the tiles set in the first one do not change these conditions
+	check(g.name, "true conditions: %d of %d" % (s[1], n * len(good)), s[1] == n * len(good))
+	check(g.name, "false conditions: %d" % s[2], s[2] == 0)
+	check(g.name, "arithmetic %s" % (s[3:8],), s[3] == 7 and s[4] == 5 and s[5] == 6 and s[6] == 44 and s[7] == 44)
+	check(g.name, "one false condition is enough, BREAK stops", s[8] == 0)
+	check(g.name, "CALL %d" % s[9], s[9] == 3)
+	check(g.name, "tiles %s" % (s[10:14],), s[10:14] == (1, 8, 128, 3))
+	check(g.name, "LIFE and OBJS", s[14] == 1 and s[26] == 3 and s[27] == 1)
+	check(g.name, "EXTERN %d" % s[15], s[15] == 9)
+	check(g.name, "RERUN", s[16:18] == (1, 2) or s[16:18] == (1, 1))
+	check(g.name, "PRESS FIRE runs when A is pressed %s" % (r[14][23:26],), r[14][23:26] == (2, 2, 5))
+	e = r[-1]
+	check(g.name, "PLAYER GOT SOMETHING, once", e[18] == 1)
+	check(g.name, "PLAYER KILLS ENEMY %s" % (e[19:22],), e[19:22] == (3, 0, 1))
+	g.check_screen(k, [6, 12])
+	os.remove(TOP + "/demos/scripting.p")
+	return g
+
+
+@test
+def text_box():
+	"""It leaves the screen as it was"""
+	g = Game("text_box", "ACTIVATE_SCRIPTING", "PLAYER_NUM_OBJETOS", map=ROOM % "10000001", enems="", script="""
+TEXT WIDTH = 26
+ENTERING GAME
+	IF TRUE
+	THEN
+		TEXT BOX "HELLO"
+	END
+END
+PRESS FIRE AT ANY
+	IF TRUE
+	THEN
+		TEXT BOX "0123456789 A-Z, * / ( ) : ; < > ? THIS ONE IS LONGER, SO IT TAKES SEVERAL LINES.|AND A NEW LINE."
+	END
+END
+""")
+	def shots(*keys):
+		a = []
+		for x in keys: a += ["-k", x]
+		for t in (190, 250, 330): a += ["-s", "%d:%s/%d.pgm" % (t, g.dir, t)]
+		subprocess.run([TOP + "/tools/emu/zx81", ROM, g.dir + "/src/game.p", "340"] + a, capture_output=True)
+		return [open("%s/%d.pgm" % (g.dir, t), "rb").read() for t in (190, 250, 330)]
+	before, during, after = shots("120-126:M", "150-155:M", "200-205:A", "280-285:M")
+	check(g.name, "it is shown", before != during)
+	check(g.name, "and leaves nothing behind", before == after)
+	os.remove(TOP + "/demos/text_box.p")
 	return g
 
 

@@ -46,6 +46,7 @@ These files are yours to edit. The rest is the engine:
 | `enems/enems.txt` | Enemies, objects, keys and refills |
 | `gfx/tiles.txt`, `gfx/sprites.txt` | Graphics |
 | `gfx/title.txt`, `gfx/ending.txt` | Full screens |
+| `script/script.spt` | The script, if you turn it on. See [Scripting](scripting.md) |
 | `dev/config.h` | Settings |
 | `dev/custom.h`, `dev/custom_flick.h` | Your code |
 | `dev/screens.h` | What the title, ending and game over do |
@@ -123,7 +124,7 @@ Build again and play. The game ends when you have the three coins.
 
 **One option.** Make the coins harder to reach on the way back: in `dev/config.h`, remove the `//` before `#define JUMP_DOWN_PLATFORM`. Now A drops you through the platform under your feet, so you can also go back down from room 1.
 
-From here, `games/coins` has six rooms with a bit of everything, and `games/tower` is a bigger game with boxes, fanties, animated tiles and its own code.
+From here, `games/coins` has six rooms with a bit of everything, `games/tower` is a bigger game with boxes, fanties, animated tiles and its own code, and `games/lamp` tells a small story with a script.
 
 ## 4. Rooms
 
@@ -273,10 +274,13 @@ All the ones you define have to be true at the same time.
 | 4 | Is a platform: only stops you when you fall on it |
 | 8 | Is solid |
 | 64 | Is a pick-up, with `ENABLE_PICKUPS` |
+| 128 | Runs the section `SPECIAL TILE TOUCHED` of the script |
 
 Tiles 14 and 15, the box and the lock, should be 8.
 
 ## 8. Your own code
+
+For most things you don't need C: a [script](scripting.md) can handle characters who talk, doors, levers, items and endings. `games/lamp` is made with one. For the rest, there is C.
 
 `dev/custom.h` has empty functions which the engine calls. Turn them on in `config.h`:
 
@@ -339,6 +343,7 @@ If it does not fit, the build stops and says by how much. What things take:
 | Pick-ups | 440 |
 | Fanties | 380, and 100 more if they respawn |
 | Animated tiles | 360 |
+| Scripts | 1,000 to 1,500, and the script itself |
 | Jumping down, jetpac, wrap | 50 or less |
 | Leaving out keys | 190 less |
 

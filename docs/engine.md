@@ -151,7 +151,7 @@ You need a ZX81 ROM, a C compiler and Python 3. Only the tests use Python. It bu
 | `tests/test_core.py` | Has a separate model of the engine. It searches a way to win `games/coins` without being hit, plays it, and compares both in every step, at 50 and 60 Hz |
 | `tests/options.py` | Builds a small game for each option, plays it, checks what happens, and compares every character on screen with what should be there. Leaves the games in `demos/`. Add names, as in `boxes jetpac`, to run only those |
 | `tests/manual.py` | Follows the tutorial of the manual and wins the game |
-| `tools/emu/solve` | Finds a way to win `src` and `games/tower`, running the real program. See the [manual](manual.md#10-testing) |
+| `tools/emu/solve` | Finds a way to win `src`, `games/lamp` and `games/tower`, running the real program. See the [manual](manual.md#10-testing) |
 
 To play a build by script and take pictures:
 

@@ -9,6 +9,7 @@ Rooms are one screen wide and taller than the screen. They scroll vertically ins
 | Game | |
 |---|---|
 | `games/tower/game.p` | *Coin Tower*. 18 rooms, 10 coins, and a way out at the top. Pushable boxes, moving platforms, fanties |
+| `games/lamp/game.p` | *The Lamp*. Six rooms, made with a script: a wizard, a lever, a portal. Press A to talk and use things |
 | `games/coins/game.p` | Six rooms and five coins |
 | `demos/*.p` | One room for each option of the engine |
 
@@ -34,9 +35,10 @@ They start by themselves when loaded, on a ZX81 or TS1000 with 16K.
 - Enemies on rails, moving platforms, fanties, jumping on enemies, firing.
 - Objects, keys and locks, refills, pick-ups, pushable boxes, animated tiles.
 - Rooms packed in 25 bytes on average, enemies included.
+- Scripts, with [MSC4](https://github.com/mojontwins/msc4), as in MK1: talk, use, open, win.
 - Your own code, with the hooks of MK1.
 
-After version 1: rooms wider than the screen, MSC4 scripting, and an application to build games.
+For later: rooms wider than the screen, and an application to build games.
 
 ## Folders
 
@@ -45,8 +47,9 @@ After version 1: rooms wider than the screen, MSC4 scripting, and an application
 | `src` | The skeleton: engine, converters and a two-room game. Copy it to start |
 | `games` | Sample games. They use the converters in `src/utils` |
 | `demos` | One `.p` per option |
-| `docs` | [Manual](docs/manual.md), [engine notes](docs/engine.md) and [compression](docs/ult81.md) |
+| `docs` | [Manual](docs/manual.md), [scripting](docs/scripting.md), [engine notes](docs/engine.md) and [compression](docs/ult81.md) |
 | `env` | z88dk 1.10 for Windows |
+| `msc4` | The script compiler, a submodule. Not needed to make games: it is already built in `src/utils` |
 | `tools` | Headless ZX81 emulator, a program which finds out if a game can be won, and z88dk for Linux |
 | `tests` | Only for those who change the engine |
 

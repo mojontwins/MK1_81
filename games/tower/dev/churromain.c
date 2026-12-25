@@ -17,6 +17,9 @@
 	#include "custom_flick.h"
 #endif
 #include "custom.h"
+#ifdef ACTIVATE_SCRIPTING
+	#include "scripting.h"
+#endif
 #include "engine.h"
 #include "screens.h"
 #include "mainloop.h"

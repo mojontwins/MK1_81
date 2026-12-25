@@ -26,6 +26,10 @@ $U/linux/ts81 ../gfx/sprites.txt spriteset.bin
 $U/linux/rooms81 ../map/mapa.txt ../enems/enems.txt rooms.bin rooms.h config.h
 $U/linux/scr81 ../gfx/title.txt title.bin
 $U/linux/scr81 ../gfx/ending.txt ending.bin
+if [ -f ../script/script.spt ]; then
+	${MSC4:-$U/msc4} in=../script/script.spt v=3 target=zx81 interpreter=msc.h text=text.bin > msc4.txt || { cat msc4.txt; exit 1; }
+	grep "Wrote" msc4.txt
+fi
 
 echo "Compiling"
 mkdir -p system/linux

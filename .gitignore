@@ -11,3 +11,6 @@ tools/emu/solve
 **/utils/linux/
 # Never commit the ZX81 ROM
 *.rom
+**/dev/msc.h
+**/dev/msc4.txt
+**/script/*.bin

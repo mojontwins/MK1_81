@@ -87,6 +87,14 @@
 #define FANTY_MAX_V             40      // Flying speed, 64 = 1 cell per step
 #define FANTY_A                 3       // Acceleration
 
+// Scripting
+// ---------
+
+//#define ACTIVATE_SCRIPTING            // The game has a script, in script/script.spt. See docs/scripting.md
+#define MAX_FLAGS               32      // Variables of the script, a byte each
+#define BUTTON_SCRIPT           sp_DOWN // Runs the PRESS FIRE sections
+#define TEXT_BOX_Y              2       // Row of the screen where text boxes start
+
 // Custom
 // ------
 

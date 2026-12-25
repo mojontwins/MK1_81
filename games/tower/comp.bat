@@ -25,6 +25,10 @@ if errorlevel 1 goto error
 if errorlevel 1 goto error
 %U%\scr81.exe ..\gfx\ending.txt ending.bin
 if errorlevel 1 goto error
+if not exist ..\script\script.spt goto noscript
+%U%\msc4.exe in=..\script\script.spt v=3 target=zx81 interpreter=msc.h text=text.bin
+if errorlevel 1 goto error
+:noscript
 
 echo Compiling
 if exist %game%.bin del %game%.bin

@@ -12,7 +12,7 @@
  *
  * A state is every byte the game has written, but for the room buffer and the stack.
  * It goes breadth first until something happens (an object, a key, a lock, a refill, a
- * pick-up, the end), and starts again from there. Nothing is drawn, so it is fast.
+ * pick-up, a new flag of the script, the end), and starts again from there. Nothing is drawn, so it is fast.
  * It never goes back on what it took: if it gets stuck, it may be a real dead end for the
  * player too. Have a look.
  */
@@ -57,13 +57,14 @@ static void wrote(uint16_t a, uint8_t v) {
 	slot[a] = n_adr;
 }
 
-static int A_begin, A_end, A_wait, A_isrc, A_ending, A_over, A_updn, A_player, A_pant, A_flags, A_map, A_enems;
-static int rooms, tiles, nact;
+static int A_begin, A_end, A_wait, A_isrc, A_ending, A_over, A_updn, A_player, A_pant, A_flags, A_map, A_enems, A_main, A_flag;
+static int rooms, tiles, nact, n_flags;
 static const char *act[64];
 static const struct { const char *n; int *a; } sym[] = {
 	{"_UPD_BEGIN", &A_begin}, {"_UPD_END", &A_end}, {"UPD_WAIT", &A_wait}, {"_ISRC", &A_isrc}, {"_UPD_N", &A_updn}, {"_PLAYER", &A_player},
 	{"_N_PANT", &A_pant}, {"_ROOM_FLAGS", &A_flags}, {"_MAP_BUFF", &A_map},
-	{"_ENEMS", &A_enems}, {"_GAME_ENDING", &A_ending}, {"_GAME_OVER", &A_over}};
+	{"_ENEMS", &A_enems}, {"_GAME_ENDING", &A_ending}, {"_GAME_OVER", &A_over}, {"_MAIN", &A_main},
+	{"_FLAGS", &A_flag}};               /* The last one is only there with a script */
 #define N_SYM (int) (sizeof sym / sizeof *sym)
 #define HOLD 2                  /* Steps each key is held */
 
@@ -81,19 +82,24 @@ static void read_symbols(const char *game) {
 		if (!*a && !*b) *sym[i].a = v & 0xffff;
 	}
 	fclose(f);
-	for (int i = 0; i < N_SYM; i++) if (!*sym[i].a) die("this is not in game.map: ", sym[i].n);
+	for (int i = 0; i < N_SYM - 1; i++) if (!*sym[i].a) die("this is not in game.map: ", sym[i].n);
 	snprintf(fn, sizeof fn, "%s/dev/config.h", game);
 	if (!(f = fopen(fn, "r"))) die("no ", fn);
 	while (fgets(l, sizeof l, f)) if (sscanf(l, " #define %199s %d", name, &v) == 2) {
 		if (!strcmp(name, "MAP_W")) w = v;
 		if (!strcmp(name, "MAP_H")) h = v;
 		if (!strcmp(name, "ROOM_H")) rh = v;
+		if (!strcmp(name, "MAX_FLAGS")) n_flags = v;
 	}
 	fclose(f);
+	if (!A_flag) n_flags = 0;
 	rooms = w * h;
 	tiles = rh * 8;
 	buf_lo = 0x8000 - 192 - (33 * rh * 4 + 1);
 }
+
+/* Is it the update of the main loop? Scripts call it too */
+static int main_update(void) { return (mem[z.sp] | mem[(uint16_t)(z.sp + 1)] << 8) >= A_main; }
 
 /* As in a ZX81, with its display */
 static uint64_t hs;
@@ -126,9 +132,9 @@ static void tick(void) {
 }
 /* Up to the first step, pressing M in the title */
 static void start_game(void) {
-	while (z.halted || z.pc != A_begin) {
+	while (z.halted || z.pc != A_begin || !main_update()) {
 		if (frames > 900) die("the game does not start with M", "");
-		setkeys(frames >= 120 && frames <= 126 ? "M" : "");
+		setkeys((frames >= 120 && frames <= 126) || (frames > 200 && frames & 8) ? "M" : "");
 		tick();
 	}
 }
@@ -141,7 +147,12 @@ static int step(const char *k) {
 	for (long i = 0; i < 4000000; i++) {
 		z.halted = 0;
 		if (z.pc == A_wait) mem[A_isrc] = 3;
-		else if (z.pc == A_begin) return 1;
+		else if (z.pc == A_begin) {
+			if (main_update()) return 1;
+			mem[A_updn] = 0;
+			z.pc = A_end;
+		}
+		if (i > 40000) setkeys(i / 10000 & 1 ? "M" : "");   /* A text box: press and release */
 		if (z.pc == A_ending) return 2;
 		if (z.pc == A_over) return 0;
 		if ((i & 255) == 255) mem[A_isrc]++;
@@ -190,6 +201,7 @@ static uint64_t alike(void) {
 		uint8_t *e = mem + A_enems + i;
 		if (*e) h = mix(h, *e == 4 ? e[3] >> 2 << 12 | e[4] >> 2 << 4 | e[7] >> 7 | 2 : e[3] >> 3 << 12 | e[4] >> 3 << 4);
 	}
+	for (int i = 0; i < n_flags; i++) h = mix(h, mem[A_flag + i]);
 	for (int i = 0; i < tiles; i++) h = mix(h, mem[A_map + i] == 14 ? i : 0);       /* Boxes */
 	return h ? h : 1;
 }
@@ -201,6 +213,7 @@ static int seen(uint64_t h) {
 }
 static int progress(void) {
 	int n = mem[A_player + 15] + mem[A_player + 17];
+	for (int i = 0; i < n_flags; i++) n += mem[A_flag + i] != 0;
 	for (int i = 0; i < rooms; i++) n += (mem[A_flags + i] >> 3 & 1) + (mem[A_flags + i] >> 4 & 1);
 	return n;
 }
@@ -283,11 +296,12 @@ int main(int c, char **v) {
 	/* Now the real thing */
 	boot(v[1], v[2]);
 	start_game();
-	uint64_t f0 = frames;
+	uint64_t f0 = frames, f1 = frames;
 	int n = 0;
 	for (;; tick()) {
 		if (z.halted) continue;
-		if (z.pc == A_begin) { setkeys(n < total * HOLD ? act[route[n / HOLD]] : ""); n++; }
+		if (z.pc == A_begin && main_update()) { setkeys(n < total * HOLD ? act[route[n / HOLD]] : ""); n++; f1 = frames; }
+		else if (frames > f1 + 100) setkeys(frames & 8 ? "M" : "");         /* A text box */
 		if (z.pc == A_ending) break;
 		if (z.pc == A_over || n > total * HOLD + 100) { printf("FAILED: it does not win when it is played with the display on\n"); return 5; }
 	}
