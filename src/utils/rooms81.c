@@ -131,8 +131,10 @@ static void enems_txt (const char *fn) {
 	}
 }
 
+// After the header, the enemies of every room, and then the hotspots of every room:
+// x, y, type, or in old files just xy, type
 static void enems_ene (const char *fn) {
-	int size, n, i, per;
+	int size, n, i, per, hot;
 	byte *e = read_file (fn, &size), *r;
 	char where [300];
 
@@ -141,22 +143,31 @@ static void enems_ene (const char *fn) {
 	}
 
 	per = e [260];
-	if (size - 261 != n_rooms * (per * 8 + 2)) {
+	i = size - 261 - n_rooms * per * 8;
+	hot = i / n_rooms;
+	if (i != n_rooms * 2 && i != n_rooms * 3) {
 		die ("%s has a wrong size", fn);
 	}
 
+	r = e + 261;
 	for (n = 0; n < n_rooms; n ++) {
 		snprintf (where, sizeof where, "%.200s, room %d", fn, n);
-		r = e + 261 + n * (per * 8 + 2);
 		for (i = 0; i < per; i ++, r += 8) {
 			if (r [0]) {
 				// The speed of Ponedor is in pixels per frame: 1 is slow, 2 normal
 				add_enemy (where, n, r [0], r [1], r [2], r [3], r [4], r [5] < 2 ? 2 : 1);
 			}
 		}
+	}
 
-		if (r [1]) {
-			add_hotspot (where, n, r [1], r [0] >> 4, r [0] & 15);
+	for (n = 0; n < n_rooms; n ++, r += hot) {
+		snprintf (where, sizeof where, "%.200s, room %d", fn, n);
+		if (r [hot - 1]) {
+			if (hot == 2) {
+				add_hotspot (where, n, r [1], r [0] >> 4, r [0] & 15);
+			} else {
+				add_hotspot (where, n, r [2], r [0], r [1]);
+			}
 		}
 	}
 }

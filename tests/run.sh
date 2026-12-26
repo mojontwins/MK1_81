@@ -31,6 +31,7 @@ for g in src games/*; do
 	done
 done
 
+tests/ene.py
 tests/test_core.py "$rom"
 tests/options.py "$rom"
 tests/manual.py "$rom"
