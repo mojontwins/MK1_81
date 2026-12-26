@@ -21,6 +21,10 @@ They start by themselves when loaded, on a ZX81 or TS1000 with 16K.
 | M, SPACE, NEWLINE or 0 | Jump, or fire in `firing`, `fanties` and `top_view`. Hold for a higher jump |
 | Q or 7, A or 6 | Up, down. Q also jumps |
 
+## Churrera '81
+
+The companion application, `churrera81.exe`. It is being made: for now, it draws [tiles and sprites](docs/churrera81.md), with characters or dot by dot.
+
 ## Make your game
 
 1. Unpack `env/z88dk10-orig.zip` in `C:\`. Nothing else has to be installed. On Linux, run `tools/linux/make_z88dk.sh FOLDER` instead.
@@ -38,7 +42,7 @@ They start by themselves when loaded, on a ZX81 or TS1000 with 16K.
 - Scripts, with [MSC4](https://github.com/mojontwins/msc4), as in MK1: talk, use, open, win.
 - Your own code, with the hooks of MK1.
 
-For later: rooms wider than the screen, and an application to build games.
+For later: rooms wider than the screen.
 
 ## Folders
 
@@ -47,6 +51,7 @@ For later: rooms wider than the screen, and an application to build games.
 | `src` | The skeleton: engine, converters and a two-room game. Copy it to start |
 | `games` | Sample games. They use the converters in `src/utils` |
 | `demos` | One `.p` per option |
+| `app` | Source of Churrera '81 |
 | `docs` | [Manual](docs/manual.md), [scripting](docs/scripting.md), [engine notes](docs/engine.md) and [compression](docs/ult81.md) |
 | `env` | z88dk 1.10 for Windows |
 | `msc4` | The script compiler, a submodule. Not needed to make games: it is already built in `src/utils` |

@@ -14,3 +14,4 @@ tools/emu/solve
 **/dev/msc.h
 **/dev/msc4.txt
 **/script/*.bin
+app/build/

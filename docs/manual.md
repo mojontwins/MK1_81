@@ -198,7 +198,9 @@ That is two tiles, background and brick. Leave an empty line between strips of t
 
 Any other code would crash the ZX81, so the converters reject it.
 
-You can draw instead, in black and white, and use a PNG. Change the name in `comp.bat` or `comp.sh`:
+The easiest way to draw them is with [Churrera '81](churrera81.md), which edits these files.
+
+You can also use a PNG, in black and white. Change the name in `comp.bat` or `comp.sh`:
 
 - Tiles and sprites: 32 x 32 pixels each, side by side, with any number of columns and rows.
 - Screens: 256 x 192.
