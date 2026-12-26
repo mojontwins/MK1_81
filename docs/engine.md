@@ -93,6 +93,8 @@ A room without floor drops the player into the room below. In the bottom row of 
 
 `enems/enems.txt`, or an `.ene` file from Ponedor. Change the name in `comp.bat` or `comp.sh`.
 
+If there is a project of Aportador, `map/mapa.apor`, the map, enemies and hotspots are taken from it, and the text files are not used. Its speeds, and those of `.ene` files, are 1, 2 and 4 for 4, 2 and 1 steps per cell. 0 is the same as 2.
+
     room 1
         object 2 5
         enemy 3 1 7 4 7 2

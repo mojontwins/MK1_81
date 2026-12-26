@@ -522,7 +522,7 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	static const char *toolNames [] = {"&Characters", "&Paint"};
 	static const char *toolTips [] = {"Left button: puts the character chosen in the palette\nRight button: takes the one there", "Left button: paints dots\nRight button: with the other colour (black or white)\nCTRL + click: takes the colour"};
 	for (int i = 0; i < 2; i ++) {
-		b = d->tools [i] = new Fl_Toggle_Button (cx + i * 102, Y + M, 100, 26, toolNames [i]);
+		b = d->tools [i] = new Fl_Toggle_Button (cx + i * 86, Y + M, i ? 54 : 84, 26, toolNames [i]);
 		b->tooltip (toolTips [i]);
 		b->callback ([] (Fl_Widget *w, void *p) { Impl *d = impl (w, p); d->ed->tool (w == d->tools [1] ? PAINT : CHARACTERS); }, d);
 		b->clear_visible_focus ();
@@ -531,7 +531,7 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	static const char *colourTips [] = {"White (W)", "Black (B)", "Grey (G). It paints two dots side by side,\nand the other two of the character have to be of one colour"};
 	for (int i = 0; i < 3; i ++) {
 		int k = i == WHITE ? 1 : i == BLACK ? 0 : 2;
-		b = d->colours [i] = new Fl_Toggle_Button (cx + 214 + k * 60, Y + M, 58, 26, colourNames [i]);
+		b = d->colours [i] = new Fl_Toggle_Button (cx + 150 + k * 52, Y + M, 50, 26, colourNames [i]);
 		b->tooltip (colourTips [i]);
 		b->callback ([] (Fl_Widget *w, void *p) { Impl *d = impl (w, p); for (int i = 0; i < 3; i ++) if (w == d->colours [i]) d->ed->colour (i); }, d);
 		b->clear_visible_focus ();
@@ -544,9 +544,9 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	d->canvas = new Canvas (cx, Y + 66, cw, H - 66 - 46, d);
 	Fl_Group *ops = new Fl_Group (cx, Y + H - 36, cw, 26);
 	static const struct { const char *label, *tip; int op, w; } opList [] = {
-		{"Flip @<->", "Flip left and right (H)", FLIP_H, 66}, {"Flip @8<->", "Flip up and down (V)", FLIP_V, 66}, {"Invert", "Black for white (I)", INVERT, 54},
-		{"@<-", "Move one character (CTRL + cursors)", LEFT, 30}, {"@->", "Move one character (CTRL + cursors)", RIGHT, 30},
-		{"@8->", "Move one character (CTRL + cursors)", UP, 30}, {"@2->", "Move one character (CTRL + cursors)", DOWN, 30}, {"Clear", "All black (DEL)", CLEAR, 50}};
+		{"Flip @<->", "Flip left and right (H)", FLIP_H, 56}, {"Flip @8<->", "Flip up and down (V)", FLIP_V, 56}, {"Invert", "Black for white (I)", INVERT, 48},
+		{"@<-", "Move one character (CTRL + cursors)", LEFT, 24}, {"@->", "Move one character (CTRL + cursors)", RIGHT, 24},
+		{"@8->", "Move one character (CTRL + cursors)", UP, 24}, {"@2->", "Move one character (CTRL + cursors)", DOWN, 24}, {"Clear", "All black (DEL)", CLEAR, 46}};
 	static struct OpData { Impl *d; int op; } *data = nullptr;
 	data = new OpData [8];							// As long as the program
 	int bx = cx;
@@ -556,7 +556,7 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 		data [i] = {d, opList [i].op};
 		b->callback ([] (Fl_Widget *, void *p) { OpData *o = (OpData *) p; o->d->ed->apply ((Op) o->op); }, &data [i]);
 		b->clear_visible_focus ();
-		bx += opList [i].w + 3;
+		bx += opList [i].w + 2;
 	}
 	ops->resizable (nullptr);
 	ops->end ();
@@ -720,8 +720,12 @@ void GfxEditor::apply (Op op) {
 
 // --- PNG ---------------------------------------------------------------------
 
-bool GfxEditor::exportPng (const std::string &file, std::string &err) {
-	const auto &cells = d->doc ().file.cells;
+const std::vector<Cell> &GfxEditor::cells (int which) const { return d->docs [which].file.cells; }
+
+bool GfxEditor::exportPng (const std::string &file, std::string &err) { return exportPng (sheet (), file, err); }
+
+bool GfxEditor::exportPng (int which, const std::string &file, std::string &err) {
+	const auto &cells = this->cells (which);
 	Pixels p (256, ((int) cells.size () + 7) / 8 * 32);
 	std::fill (p.v.begin (), p.v.end (), 0);
 	for (size_t i = 0; i < cells.size (); i ++) p.cell (cells [i], (int) i % 8 * 32, (int) i / 8 * 32, 1);

@@ -13,7 +13,20 @@ bool writeFile (const std::string &file, const std::string &text, std::string &e
 bool fileExists (const std::string &file);
 std::vector<std::string> subfolders (const std::string &folder);	// Names, sorted
 
+std::vector<std::string> files (const std::string &folder);		// The same
+bool newer (const std::string &a, const std::string &b);			// Was a written after b?
+
 std::string programFolder ();			// Where churrera81 is
 
 // Copies the skeleton (src) to a new folder, without what a build leaves there
 bool newGame (const std::string &skeleton, const std::string &folder, std::string &err);
+
+bool makeFolders (const std::string &file);	// The ones where the file goes
+// To name.old. If there is one already, it is lost
+bool toOld (const std::string &file, std::string &err);
+void removeFile (const std::string &file);
+
+// Games made before the build could read the project of Aportador
+bool oldBuild (const std::string &folder);
+// Brings comp.bat, comp.sh and utils from the skeleton. The old comp.* stay as .old
+bool updateBuild (const std::string &skeleton, const std::string &folder, std::string &err);

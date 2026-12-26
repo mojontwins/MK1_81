@@ -9,7 +9,9 @@
 
 static const char *help =
 	"Map, enemies and hotspots to packed rooms. See docs/ult81.md\n\n"
-	"  rooms81 MAP ENEMS rooms.bin rooms.h config.h [fixmappy]\n\n"
+	"  rooms81 MAP ENEMS rooms.bin rooms.h config.h [fixmappy]\n"
+	"  rooms81 PROJECT.apor - rooms.bin rooms.h config.h\n\n"
+	".apor  A project of Aportador: map, enemies and hotspots.\n"
 	"MAP    .map  Raw, one byte per tile (Mappy). fixmappy subtracts 1 from tiles but 0.\n"
 	"       .txt  One character per tile: 0-9, A-V for 0 to 31. Spaces, | and - are\n"
 	"             ignored, so rooms can be separated. ; is a comment.\n"
@@ -131,6 +133,12 @@ static void enems_txt (const char *fn) {
 	}
 }
 
+// The speed of Ponedor to steps per cell: 1 is slow, 2 normal, 4 fast. 0, what Aportador
+// gives to a new enemy, is normal
+static int steps_of (int speed) {
+	return speed == 1 ? 4 : speed < 4 ? 2 : 1;
+}
+
 // After the header, the enemies of every room, and then the hotspots of every room:
 // x, y, type, or in old files just xy, type
 static void enems_ene (const char *fn) {
@@ -154,8 +162,7 @@ static void enems_ene (const char *fn) {
 		snprintf (where, sizeof where, "%.200s, room %d", fn, n);
 		for (i = 0; i < per; i ++, r += 8) {
 			if (r [0]) {
-				// The speed of Ponedor is in pixels per frame: 1 is slow, 2 normal
-				add_enemy (where, n, r [0], r [1], r [2], r [3], r [4], r [5] < 2 ? 2 : 1);
+				add_enemy (where, n, r [0], r [1], r [2], r [3], r [4], steps_of (r [5]));
 			}
 		}
 	}
@@ -170,6 +177,229 @@ static void enems_ene (const char *fn) {
 			}
 		}
 	}
+}
+
+// ----------------------------------------------------------------------------
+// .apor: JSON, and only what we need from it
+// ----------------------------------------------------------------------------
+
+static const char *js, *js_name;
+
+static void js_bad (void) {
+	die ("%s is not a project of Aportador", js_name);
+}
+
+static int js_next (void) {
+	js += strspn (js, " \t\r\n");
+	return *js;
+}
+
+static int js_is (int c) {
+	if (js_next () != c) {
+		return 0;
+	}
+
+	js ++;
+	return 1;
+}
+
+static void js_need (int c) {
+	if (!js_is (c)) {
+		js_bad ();
+	}
+}
+
+// The first characters of a string
+static void js_string (char *s, int max) {
+	int n = 0;
+
+	js_need ('"');
+	while (*js && *js != '"') {
+		if (*js == '\\' && js [1]) {
+			js ++;
+		}
+
+		if (n < max - 1) {
+			s [n ++] = *js;
+		}
+
+		js ++;
+	}
+
+	s [n] = 0;
+	js_need ('"');
+}
+
+static int js_number (void) {
+	char *end;
+	double v;
+
+	js_next ();
+	v = strtod (js, &end);
+	if (end == js) {
+		js_bad ();
+	}
+
+	js = end;
+	return (int) v;
+}
+
+static void js_skip (void) {
+	char s [8];
+	int close, c = js_next ();
+
+	if (c == '"') {
+		js_string (s, sizeof s);
+	} else if (c == '{' || c == '[') {
+		close = c == '{' ? '}' : ']';
+		js ++;
+		if (js_is (close)) {
+			return;
+		}
+
+		do {
+			if (c == '{') {
+				js_string (s, sizeof s);
+				js_need (':');
+			}
+
+			js_skip ();
+		} while (js_is (','));
+		js_need (close);
+	} else if (isalpha (c)) {
+		while (isalpha ((byte) *js)) {
+			js ++;
+		}
+	} else {
+		js_number ();
+	}
+}
+
+// Numbers of a list, the first max. Returns how many there are
+static int js_list (int *v, int max) {
+	int n = 0, x;
+
+	js_need ('[');
+	if (js_is (']')) {
+		return 0;
+	}
+
+	do {
+		x = js_number ();
+		if (n < max) {
+			v [n] = x;
+		}
+
+		n ++;
+	} while (js_is (','));
+	js_need (']');
+	return n;
+}
+
+// Members of an object: for (js_need ('{'), more = !js_is ('}'); more; more = js_more ())
+static int js_more (void) {
+	if (js_is (',')) {
+		return 1;
+	}
+
+	js_need ('}');
+	return 0;
+}
+
+// The tiles, one byte each. The enemies and hotspots go to their place
+static byte *read_apor (const char *fn, int *size) {
+	int n = 0, max, more, more2, len, w = 0, h = 0, sw = 0, sh = 0, v [8], *row;
+	char key [40], where [300];
+	byte *map;
+
+	js_name = fn;
+	js = (char *) read_file (fn, &len);
+	max = n_rooms * ROOM_W * room_h;
+	map = need (max);
+	row = need ((map_w * ROOM_W + 1) * sizeof *row);
+
+	for (js_need ('{'), more = !js_is ('}'); more; more = js_more ()) {
+		js_string (key, sizeof key);
+		js_need (':');
+		if (!strcmp (key, "map") || !strcmp (key, "screen")) {
+			int is_map = key [0] == 'm';
+
+			for (js_need ('{'), more2 = !js_is ('}'); more2; more2 = js_more ()) {
+				js_string (key, sizeof key);
+				js_need (':');
+				if (!strcmp (key, "w")) {
+					*(is_map ? &w : &sw) = js_number ();
+				} else if (!strcmp (key, "h")) {
+					*(is_map ? &h : &sh) = js_number ();
+				} else if (is_map && !strcmp (key, "rows")) {
+					js_need ('[');
+					if (!js_is (']')) {
+						do {
+							int i, k = js_list (row, map_w * ROOM_W);
+
+							for (i = 0; i < k; i ++, n ++) {
+								if (n < max && i < map_w * ROOM_W) {
+									map [n] = row [i] < 0 || row [i] > 255 ? 255 : row [i];
+								}
+							}
+						} while (js_is (','));
+						js_need (']');
+					}
+				} else {
+					js_skip ();
+				}
+			}
+		} else if (!strcmp (key, "screens")) {
+			int room = 0;
+
+			js_need ('[');
+			if (js_is (']')) {
+				continue;
+			}
+
+			do {
+				snprintf (where, sizeof where, "%.200s, room %d", fn, room);
+				for (js_need ('{'), more2 = !js_is ('}'); more2; more2 = js_more ()) {
+					js_string (key, sizeof key);
+					js_need (':');
+					if (!strcmp (key, "hotspot")) {
+						if (js_list (v, 8) >= 3 && v [2] && room < n_rooms) {
+							add_hotspot (where, room, v [2], v [0], v [1]);
+						}
+					} else if (!strcmp (key, "enemies")) {
+						js_need ('[');
+						if (js_is (']')) {
+							continue;
+						}
+
+						do {
+							if (js_list (v, 8) >= 6 && v [0] && room < n_rooms) {
+								add_enemy (where, room, v [0], v [1], v [2], v [3], v [4], steps_of (v [5]));
+							}
+						} while (js_is (','));
+						js_need (']');
+					} else {
+						js_skip ();
+					}
+				}
+
+				room ++;
+			} while (js_is (','));
+			js_need (']');
+		} else if (!strcmp (key, "map_from")) {
+			die ("%s takes its map from another project, and it has to have it inside", fn);
+		} else {
+			js_skip ();
+		}
+	}
+
+	if (w != map_w || h != map_h || sw != ROOM_W || sh != room_h) {
+		die ("%s has %dx%d rooms of %dx%d tiles, and config.h says %dx%d of %dx%d", fn, w, h, sw, sh, map_w, map_h, ROOM_W, room_h);
+	}
+
+	free (row);
+	*size = n;
+	return map;
 }
 
 int main (int argc, char **argv) {
@@ -198,8 +428,9 @@ int main (int argc, char **argv) {
 
 	// Map
 
-	d = read_file (argv [1], &size);
-	if (has_ext (argv [1], ".txt")) {
+	if (has_ext (argv [1], ".apor")) {
+		map = read_apor (argv [1], &size);
+	} else if (d = read_file (argv [1], &size), has_ext (argv [1], ".txt")) {
 		map = need (size);
 		t = (char *) d;
 		n = 0;
@@ -246,7 +477,9 @@ int main (int argc, char **argv) {
 
 	// Enemies and hotspots
 
-	if (has_ext (argv [2], ".txt")) {
+	if (has_ext (argv [1], ".apor")) {
+		// They came with the map
+	} else if (has_ext (argv [2], ".txt")) {
 		enems_txt (argv [2]);
 	} else {
 		enems_ene (argv [2]);

@@ -23,7 +23,7 @@ They start by themselves when loaded, on a ZX81 or TS1000 with 16K.
 
 ## Churrera '81
 
-The companion application, `churrera81.exe`. It is being made: for now, it draws [tiles and sprites](docs/churrera81.md), with characters or dot by dot.
+The companion application, `churrera81.exe`. It has the tree of the project, an editor of tiles and sprites, the settings, and the map with Aportador. It builds the game, runs it, and shows where the 16K go. See [its manual](docs/churrera81.md). It is being made: editors for the script, the code and the screens are next.
 
 ## Make your game
 
@@ -53,7 +53,7 @@ For later: rooms wider than the screen.
 | `demos` | One `.p` per option |
 | `app` | Source of Churrera '81 |
 | `docs` | [Manual](docs/manual.md), [scripting](docs/scripting.md), [engine notes](docs/engine.md) and [compression](docs/ult81.md) |
-| `env` | z88dk 1.10 for Windows |
+| `env` | z88dk 1.10 for Windows, and Aportador |
 | `msc4` | The script compiler, a submodule. Not needed to make games: it is already built in `src/utils` |
 | `tools` | Headless ZX81 emulator, a program which finds out if a game can be won, and z88dk for Linux |
 | `tests` | Only for those who change the engine |

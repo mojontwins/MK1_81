@@ -28,8 +28,19 @@ if (NOT FLTK_FOUND)
 	endif ()
 endif ()
 
-add_executable (churrera81 WIN32 src/main.cpp src/files.cpp src/gfx.cpp src/gfxeditor.cpp)
-target_link_libraries (churrera81 PRIVATE fltk::images fltk::fltk)
+# zlib comes with FLTK, or it is the one of the system
+if (TARGET fltk::z)
+	set (ZLIB fltk::z)
+	# Its functions have other names, so it needs its own zlib.h
+	get_target_property (Z_FOLDER fltk::z SOURCE_DIR)
+	include_directories (BEFORE ${Z_FOLDER})
+else ()
+	set (ZLIB z)
+endif ()
+
+add_executable (churrera81 WIN32 src/main.cpp src/files.cpp src/gfx.cpp src/gfxeditor.cpp
+	src/project.cpp src/json.cpp src/base64.cpp src/process.cpp src/unzip.cpp src/pages.cpp)
+target_link_libraries (churrera81 PRIVATE fltk::images fltk::fltk ${ZLIB})
 if (MINGW)
 	# A program that needs no DLLs
 	target_link_options (churrera81 PRIVATE -static -static-libgcc -static-libstdc++)
@@ -38,3 +49,5 @@ else ()
 endif ()
 
 add_executable (gfx_test EXCLUDE_FROM_ALL tests/gfx_test.cpp src/gfx.cpp src/files.cpp)
+add_executable (project_test EXCLUDE_FROM_ALL tests/project_test.cpp src/project.cpp src/json.cpp src/base64.cpp src/unzip.cpp src/files.cpp)
+target_link_libraries (project_test PRIVATE ${ZLIB})

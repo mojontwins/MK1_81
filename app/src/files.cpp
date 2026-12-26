@@ -54,6 +54,21 @@ std::vector<std::string> subfolders (const std::string &folder) {
 	return v;
 }
 
+std::vector<std::string> files (const std::string &folder) {
+	std::vector<std::string> v;
+	std::error_code e;
+	for (fs::directory_iterator i (path (folder), e), end; !e && i != end; i.increment (e))
+		if (i->is_regular_file (e)) v.push_back (i->path ().filename ().u8string ());
+	std::sort (v.begin (), v.end ());
+	return v;
+}
+
+bool newer (const std::string &a, const std::string &b) {
+	std::error_code e, f;
+	auto x = fs::last_write_time (path (a), e), y = fs::last_write_time (path (b), f);
+	return !e && !f && x > y;
+}
+
 std::string programFolder () {
 	std::error_code e;
 	#ifdef _WIN32
@@ -89,4 +104,46 @@ bool newGame (const std::string &skeleton, const std::string &folder, std::strin
 	}
 	if (e) { err = "Not everything could be copied to\n" + folder; return false; }
 	return true;
+}
+
+bool makeFolders (const std::string &file) {
+	std::error_code e;
+	fs::create_directories (path (file).parent_path (), e);
+	return !e;
+}
+
+bool toOld (const std::string &file, std::string &err) {
+	std::error_code e;
+	if (!fs::exists (path (file), e)) return true;
+	fs::rename (path (file), path (file + ".old"), e);
+	if (e) err = "can't rename " + file;
+	return !e;
+}
+
+void removeFile (const std::string &file) {
+	std::error_code e;
+	fs::remove (path (file), e);
+}
+
+bool oldBuild (const std::string &folder) {
+	for (const char *n : {"/comp.bat", "/comp.sh"}) {
+		std::string t;
+		if (readFile (folder + n, t) && t.find ("mapa.apor") == std::string::npos) return true;
+	}
+	return false;
+}
+
+bool updateBuild (const std::string &skeleton, const std::string &folder, std::string &err) {
+	std::error_code e;
+	for (const char *n : {"/comp.bat", "/comp.sh"}) {
+		if (!toOld (folder + n, err)) return false;
+		fs::copy_file (path (skeleton + n), path (folder + n), e);
+		if (e) { err = "can't copy " + skeleton + n; return false; }
+	}
+	// The games of the repository use the ones in src
+	if (!fs::exists (path (folder + "/utils"), e)) return true;
+	for (fs::directory_iterator i (path (skeleton + "/utils"), e), end; !e && i != end; i.increment (e))
+		if (i->is_regular_file (e)) fs::copy_file (i->path (), path (folder + "/utils") / i->path ().filename (), fs::copy_options::overwrite_existing, e);
+	if (e) err = "can't copy " + skeleton + "/utils";
+	return !e;
 }

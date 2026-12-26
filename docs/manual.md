@@ -18,7 +18,7 @@ How to make a game for the ZX81 with 16K. You need no programming for a complete
 
 - **A text editor.** Every file of a game is text.
 - **z88dk 1.10**, the C compiler. Nothing else has to be installed.
-  - Windows: unpack `env/z88dk10-orig.zip` in `C:\`, so that `C:\z88dk10-orig\bin` exists.
+  - Windows: unpack `env/z88dk10-orig.zip` in `C:\`, so that `C:\z88dk10-orig\bin` exists. If it is somewhere else, put the folder in the variable `Z88DK`. Churrera '81 can install it for you.
   - Linux: run `tools/linux/make_z88dk.sh FOLDER`, which builds it there. You need `gcc` with 32 bit support.
 - **An emulator**, such as EightyOne, set to a ZX81 with 16K.
 
@@ -173,6 +173,13 @@ A map uses tiles `0` to `9` and `A` to `V`, 0 to 31. **Keep to 0 to 15**: rooms 
 Dead enemies, open locks and what you took are remembered. Everything else starts again when you come back to a room, and boxes too.
 
 A file from Ponedor (`.ene`) also works. Change the name in `comp.bat` or `comp.sh`.
+
+### With Aportador
+
+If the game has `map/mapa.apor`, a project of Aportador, the map, enemies and objects are taken from there, and `mapa.txt` and `enems.txt` are not used. [Churrera '81](churrera81.md) makes it and opens it for you.
+
+- Object, key and refill are hotspots of type 1, 2 and 3.
+- The speed of an enemy, `n`, is 1 slow, 2 normal or 4 fast. If you leave it at 0, it is normal.
 
 ## 6. Graphics
 

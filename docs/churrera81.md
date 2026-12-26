@@ -1,16 +1,64 @@
 # Churrera '81
 
-The companion application of MK1_81. For now it has the editor of tiles and sprites.
+The companion application of MK1_81.
 
-Run `churrera81.exe` on Windows, or `./churrera81` on Linux. Nothing else is needed, but keep it in the folder of MK1_81, next to `src`.
+Run `churrera81.exe` on Windows, or `./churrera81` on Linux. Nothing else is needed, but keep it in the folder of MK1_81, next to `src` and `env`.
 
-Tiles and sprites belong to a game, so first:
-
-- **New game** makes one, a copy of `src` with the name you give it, wherever you want.
+- **New game** makes a copy of `src` with the name you give it, wherever you want.
 - **Open a game** asks for the folder of one you have.
 - Or choose one of the sample games.
 
 Next time it opens the same one.
+
+## The project
+
+On the left is everything the game has. Click on something to open it.
+
+| | |
+|---|---|
+| Graphics | Tiles, sprites, and what each tile does |
+| Map and enemies | A look at the map, and Aportador to change it |
+| Settings | `dev/config.h`, in pages |
+| Screens, Script, Code | The files, as text |
+| Build and memory | The game, and where the 16K go |
+
+**CTRL + S** saves everything that has changed. If you change a file with another program, it is read again when you come back.
+
+### Settings
+
+Each line of `config.h` is here with its comment. The ones with a box can be turned on and off. Everything else in the file stays as it was, so you can still edit it by hand.
+
+### Tile behaviours
+
+Choose a behaviour and click on the tiles. The right button takes the one a tile has. **Other** is any number, for your own code.
+
+### Map and enemies
+
+**Edit the map** (F2) and **Enemies and objects** (F3) open [Aportador](https://github.com/mojontwins/churrera), with your tiles. What you save there appears here.
+
+The map is then in `map/mapa.apor`. New games have it from the start. The first time you edit the map of a game with text files, they become `mapa.txt.old` and `enems.txt.old`.
+
+- Hotspots are 1 object, 2 key and 3 refill. One per room.
+- Enemies have three things you need: their type (1 to 3 enemies, 4 platform, 5 fanty), where they go, along one axis, and the speed `n`: 1 slow, 2 normal, 4 fast. 0 is normal. Three per room at most.
+- Rooms are always 8 tiles wide. The size of the map can be changed in the settings or in Aportador, and the other follows. If the width changes, the rooms have other numbers: `SCR_INICIO` and `SCR_FIN` are changed for you, but not the ones in a script.
+- The tiles in Aportador are the ones you had when you opened it. Close it and open it again to see new ones.
+
+### Build and run
+
+| | |
+|---|---|
+| F5 | Build. It saves everything first |
+| F6 | Build and run |
+| F7 | Run what was built |
+
+The first time, it asks for what it needs:
+
+- **z88dk 1.10**. On Windows, it can install the one in `env` in `C:\z88dk10-orig`. On Linux, make it with `tools/linux/make_z88dk.sh`.
+- **The emulator**, EightyOne for example. It is started with the `.p` file, so set it to a ZX81 with 16K.
+
+Both can be changed in **Game > Programs**. What it runs is the `comp.bat` or `comp.sh` of the game, so you can build without the application too.
+
+## Tiles and sprites
 
 It edits `gfx/tiles.txt` and `gfx/sprites.txt`. Your comments and the layout of the files stay as they are.
 
@@ -27,7 +75,7 @@ Black and white dots can go anywhere. Grey only exists in half characters, two d
 
 Before you click, the square under the mouse shows what you will get.
 
-## Keys
+## Keys for tiles and sprites
 
 | | |
 |---|---|

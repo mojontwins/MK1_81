@@ -18,8 +18,11 @@ for t in ${what:-linux}; do
 	case $t in
 		linux)
 			cmake -S "$A" -B "$B" "$@"
-			cmake --build "$B" -j"$(nproc)" --target churrera81 gfx_test
+			cmake --build "$B" -j"$(nproc)" --target churrera81 gfx_test project_test
 			"$B/gfx_test" "$A"/../src/gfx/tiles.txt "$A"/../src/gfx/sprites.txt
+			T="$(mktemp -d)"
+			"$B/project_test" "$A/.." "$T"
+			rm -rf "$T"
 			strip -o "$A/../churrera81" "$B/churrera81";;
 		windows)
 			cmake -S "$A" -B "$B" -DCMAKE_TOOLCHAIN_FILE="$A/mingw.cmake" "$@"

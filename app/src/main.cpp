@@ -1,7 +1,8 @@
 // main.cpp - Churrera '81: the companion application of MTE MK1_81
 // Copyleft 2026 The Mojon Twins
 //
-// For now, the editor of tiles and sprites.
+// On the left, the tree of the project. On the right, the page of what is
+// chosen there: see gfxeditor.h and pages.h.
 //
 //   churrera81 [FOLDER OF THE GAME]
 //
@@ -12,67 +13,334 @@
 
 #include "files.h"
 #include "gfxeditor.h"
+#include "pages.h"
+#include "process.h"
+#include "project.h"
+#include "unzip.h"
 
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Double_Window.H>
+#include <FL/Fl_Input.H>
 #include <FL/Fl_Menu_Bar.H>
 #include <FL/Fl_Native_File_Chooser.H>
 #include <FL/Fl_Preferences.H>
+#include <FL/Fl_Return_Button.H>
 #include <FL/Fl_Tooltip.H>
+#include <FL/Fl_Tree.H>
 #include <FL/fl_ask.H>
 #include <FL/filename.H>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
+#include <vector>
 
 static const char *NAME = "Churrera '81";
+#ifdef _WIN32
+	static const char *EXE = ".exe", *SYSTEM = "windows";
+#else
+	static const char *EXE = "", *SYSTEM = "linux";
+#endif
+
 static Fl_Double_Window *win;
 static Fl_Menu_Bar *menu;
 static Fl_Box *status;
+static Fl_Group *welcome;				// Instead of the project, until there is a game
+static Fl_Group *project;
+static Fl_Tree *tree;
+static MemoryBar *smallBar;
+
 static GfxEditor *editor;
-static Fl_Group *welcome;				// Instead of the editor, until there is a game
-static std::string skeleton, samples;	// The folders src and games of MK1_81
+static SettingsPage *settingsPage;
+static BehavioursPage *behavioursPage;
+static MapPage *mapPage;
+static BuildPage *buildPage;
+static TextPage *textPage;
+
+static std::string home, skeleton, samples;	// MK1_81, and its folders src and games
 static Fl_Preferences prefs (Fl_Preferences::USER_L, "mojontwins.com", "churrera81");
 
-// Without a game there is only the welcome, and the File menu
-static void whatToShow () {
-	static int before = -1;
-	bool open = editor->isOpen ();
-	if (open == before) return;
-	before = open;
-	if (open) { welcome->hide (); editor->show (); } else { editor->hide (); welcome->show (); }
+// The game
+static Config config;
+static Map map;
+static std::string mapError;
+static std::vector<int> mapBehaviours;	// The ones the project of Aportador had
+static Child aportador;
+static bool aportadorOpen;
+static Process builder;
+static bool runAfter;
+
+// What there is in the tree
+struct Node {
+	enum Kind { NONE, SETTINGS, TILES, SPRITES, BEHAVIOURS, MAP, TEXT, BUILD } kind;
+	int n = 0;							// Page of the settings
+	std::string file;
+	Fl_Tree_Item *item = nullptr;
+};
+static std::vector<Node> nodes;
+static Node::Kind shown = Node::NONE;
+static int shownPage;
+
+static void say (const std::string &s) { status->copy_label (s.c_str ()); }
+
+static std::string pref (const char *name) {
+	char *v = nullptr;
+	prefs.get (name, v, "");
+	std::string s = v ? v : "";
+	free (v);
+	return s;
+}
+static void setPref (const char *name, const std::string &v) { prefs.set (name, v.c_str ()); prefs.flush (); }
+
+static std::string slashes (std::string s) {
+	#ifdef _WIN32
+		for (char &c : s) if (c == '\\') c = '/';
+	#endif
+	while (s.size () > 1 && s.back () == '/' && s [s.size () - 2] != ':') s.pop_back ();
+	return s;
+}
+
+// --- What is shown ---------------------------------------------------------------
+
+static bool isDirty () { return editor->isOpen () && (editor->dirty () || config.dirty () || textPage->dirty ()); }
+
+static void title () {
+	std::string t = NAME;
+	if (editor->isOpen ()) t = std::string (isDirty () ? "* " : "") + fl_filename_name (editor->folder ().c_str ()) + " - " + NAME;
+	if (!win->label () || t != win->label ()) win->copy_label (t.c_str ());
+}
+
+// Without a game there is only the welcome. Edit and Tools are for tiles and sprites
+static void menuState () {
+	bool open = editor->isOpen (), gfx = open && (shown == Node::TILES || shown == Node::SPRITES);
 	for (int i = 0; i < menu->size (); i ++) {
 		char path [200] = "";
 		const Fl_Menu_Item *m = menu->menu () + i;
 		if (!m->text || m->submenu () || menu->item_pathname (path, sizeof path, m)) continue;
 		std::string p = path;
-		bool in = p.find ("Edit/") != std::string::npos || p.find ("Tools/") != std::string::npos || p.find ("PNG") != std::string::npos || p.find ("Save") != std::string::npos;
-		if (in) menu->mode (i, open ? menu->mode (i) & ~FL_MENU_INACTIVE : menu->mode (i) | FL_MENU_INACTIVE);
+		auto has = [&] (const char *s) { return p.find (s) != std::string::npos; };
+		bool on = has ("Edit/") || has ("Tools/") || has ("PNG") ? gfx : has ("Save") || has ("Game/") ? open || has ("Programs") : true;
+		menu->mode (i, on ? menu->mode (i) & ~FL_MENU_INACTIVE : menu->mode (i) | FL_MENU_INACTIVE);
 	}
+	if (open) { welcome->hide (); project->show (); } else { project->hide (); welcome->show (); }
 	win->redraw ();
 }
 
-static void title () {
-	whatToShow ();
-	std::string t = NAME;
-	if (editor->isOpen ()) t = std::string (editor->dirty () ? "* " : "") + fl_filename_name (editor->folder ().c_str ()) + " - " + NAME;
-	win->copy_label (t.c_str ());
+static void refreshMemory () { smallBar->memory = buildPage->bar->memory = memory (editor->folder (), config); smallBar->redraw (); buildPage->bar->redraw (); }
+
+// Puts in the page what may have changed
+static void fillPage () {
+	if (shown == Node::SETTINGS) settingsPage->set (&config, shownPage, map.isApor && aportadorOpen);
+	if (shown == Node::BEHAVIOURS) behavioursPage->set (&config, editor->cells (GfxEditor::TILES));
+	if (shown == Node::MAP) mapPage->set (&map, &config, editor->cells (GfxEditor::TILES), mapError, aportadorOpen);
 }
+
+static void selectNode (const Node &n) {
+	Fl_Tree_Item *i = n.item;
+	if (!i || i->is_selected ()) return;
+	tree->select_only (i, 0);
+	for (Fl_Tree_Item *p = i->parent (); p; p = p->parent ()) p->open ();
+	tree->redraw ();
+}
+
+static void show (const Node &n) {
+	std::string err;
+	if (n.kind == Node::NONE) return;
+	if (n.kind == Node::TEXT && !textPage->open (n.file, err)) { fl_alert ("%s", err.c_str ()); return; }
+	shown = n.kind;
+	shownPage = n.n;
+	Fl_Group *page = nullptr;
+	switch (n.kind) {
+		case Node::TILES: case Node::SPRITES: editor->sheet (n.kind == Node::SPRITES ? GfxEditor::SPRITES : GfxEditor::TILES); page = editor; break;
+		case Node::SETTINGS: page = settingsPage; break;
+		case Node::BEHAVIOURS: page = behavioursPage; break;
+		case Node::MAP: page = mapPage; break;
+		case Node::TEXT: page = textPage; break;
+		default: page = buildPage;
+	}
+	for (Fl_Group *g : {(Fl_Group *) editor, (Fl_Group *) settingsPage, (Fl_Group *) behavioursPage, (Fl_Group *) mapPage, (Fl_Group *) buildPage, (Fl_Group *) textPage})
+		if (g == page) g->show (); else g->hide ();
+	fillPage ();
+	selectNode (n);
+	menuState ();
+	say ("");
+}
+
+static void show (Node::Kind k) { for (auto &n : nodes) if (n.kind == k) { Node c = n; show (c); return; } }
+
+static void makeTree () {
+	nodes.clear ();
+	tree->clear_children (tree->root ());
+	tree->root_label (fl_filename_name (editor->folder ().c_str ()));
+	auto add = [] (const std::string &group, const std::string &name, Node::Kind k, int n = 0, const std::string &file = "") {
+		std::string p = group;
+		if (!p.empty ()) p += "/";
+		for (char c : name) { if (c == '/' || c == '\\') p += '\\'; p += c; }
+		Node o;
+		o.kind = k; o.n = n; o.file = file; 
+		o.item = tree->add (p.c_str ());
+		if (o.item) nodes.push_back (o);
+	};
+	const std::string &f = editor->folder ();
+	add ("Graphics", "Tiles", Node::TILES);
+	add ("Graphics", "Sprites", Node::SPRITES);
+	add ("Graphics", "Tile behaviours", Node::BEHAVIOURS);
+	add ("", "Map and enemies", Node::MAP);
+	for (size_t i = 0; i < config.pages.size (); i ++) {
+		const auto &p = config.pages [i];
+		add (p.section.empty () ? "Settings" : "Settings/" + p.section, p.title, Node::SETTINGS, (int) i);
+	}
+	auto text = [&] (const std::string &g, const char *name, const std::string &file) { if (fileExists (f + file)) add (g, name, Node::TEXT, 0, f + file); };
+	text ("Screens", "Title", "/gfx/title.txt");
+	text ("Screens", "Ending", "/gfx/ending.txt");
+	text ("", "Script", "/script/script.spt");
+	std::vector<std::string> engine;
+	for (auto &n : files (f + "/dev")) {
+		std::string e = n.substr (std::min (n.size (), n.rfind ('.')));
+		if ((e != ".h" && e != ".c") || n == "config.h" || n == "rooms.h" || n == "msc.h") continue;
+		if (n.compare (0, 6, "custom") == 0) add ("Code", n, Node::TEXT, 0, f + "/dev/" + n);
+		else engine.push_back (n);
+	}
+	for (auto &n : engine) add ("Code/Engine", n, Node::TEXT, 0, f + "/dev/" + n);
+	add ("", "Build and memory", Node::BUILD);
+	for (const char *g : {"Settings", "Code/Engine"}) tree->close (g, 0);
+	tree->redraw ();
+}
+
+// --- The map, in step with the rest ------------------------------------------------
+
+// The tiles, the behaviours and the size, to the project of Aportador
+static bool pushToMap (std::string &err) {
+	if (!map.isApor || aportadorOpen) return true;		// It would write over it. When it is closed
+	std::string png, tmp = editor->folder () + "/map/tiles.new.png";
+	if (!editor->exportPng (GfxEditor::TILES, tmp, err)) { err = tmp + ": " + err; return false; }
+	readFile (tmp, png);
+	removeFile (tmp);
+	map.setTileset (png);
+	map.setBehaviours (config.behaviours);
+	map.resize (config.number ("MAP_W", map.w), config.number ("MAP_H", map.h), config.number ("ROOM_H", map.roomH));
+	mapBehaviours = config.behaviours;
+	return map.save (err);
+}
+
+// Rooms are numbered by rows: with another width, the first and the last one
+// have another number. Returns what changes
+static std::string renumber (int from, int to, bool now) {
+	std::string what;
+	if (from != to && from > 0) for (const char *k : {"SCR_INICIO", "SCR_FIN"}) {
+		int n = config.number (k, -1), m = n / from * to + n % from;
+		if (n < 0 || n == m || n % from >= to) continue;
+		what += std::string (what.empty () ? "" : ", ") + k + " from " + std::to_string (n) + " to " + std::to_string (m);
+		if (now) config.setNumber (k, m);
+	}
+	return what;
+}
+
+// The size and the behaviours, from the project of Aportador
+static void sizeToConfig () {
+	if (!map.isApor || !mapError.empty ()) return;
+	std::string rooms = renumber (config.number ("MAP_W", map.w), map.w, true);
+	bool any = config.setNumber ("MAP_W", map.w);
+	any |= config.setNumber ("MAP_H", map.h);
+	any |= config.setNumber ("ROOM_H", map.roomH);
+	if (any) say ("The size of the map has changed in Aportador, and the settings too" + (rooms.empty () ? "" : ". " + rooms));
+
+}
+
+static void loadMap () {
+	mapError.clear ();
+	map.load (editor->folder (), config, mapError);
+}
+
+static void pullFromMap () {
+	if (!map.changedOutside ()) return;
+	bool dirty = config.dirty ();
+	std::string err;
+	loadMap ();
+	sizeToConfig ();
+	if (mapError.empty ()) {
+		std::vector<int> b = map.behaviours ();
+		for (size_t i = 0; i < b.size () && i < mapBehaviours.size (); i ++) if (b [i] != mapBehaviours [i]) config.setBehaviour ((int) i, b [i]);
+		if (!b.empty ()) mapBehaviours = b;
+	}
+	// So that comp.bat finds it all right too
+	if (!dirty && !config.save (err)) fl_alert ("%s: %s", config.path ().c_str (), err.c_str ());
+	editor->checkOutside ();
+	fillPage ();
+	title ();
+}
+
+static void watch (void *) {
+	if (aportadorOpen) {
+		bool open = aportador.running ();
+		pullFromMap ();
+		if (!open) {
+			std::string err;
+			aportadorOpen = false;
+			if (!isDirty () && !pushToMap (err)) fl_alert ("%s", err.c_str ());
+			fillPage ();
+		}
+	}
+	Fl::repeat_timeout (0.7, watch);
+}
+
+// From the .txt files to a project
+static bool convertMap (bool keepOld) {
+	const std::string f = editor->folder ();
+	std::string err;
+	map.setBehaviours (config.behaviours);
+	if (!map.save (err) || !pushToMap (err)) { fl_alert ("%s", err.c_str ()); return false; }
+	for (const char *n : {"/map/mapa.txt", "/enems/enems.txt"})
+		if (!keepOld) removeFile (f + n);
+		else if (!toOld (f + n, err)) { fl_alert ("%s", err.c_str ()); return false; }
+	return true;
+}
+
+static bool freshBuild () {
+	if (!oldBuild (editor->folder ())) return true;
+	if (skeleton.empty ()) { fl_alert ("comp.bat and utils of this game are from before Aportador projects.\nTo bring the new ones, churrera81 has to be in the folder of MK1_81, next to src."); return false; }
+	if (fl_choice ("comp.bat, comp.sh and utils of this game are from before Aportador projects.\nBring the new ones from src? Your comp.bat and comp.sh stay as .old", "Cancel", "Bring them", nullptr) != 1) return false;
+	std::string err;
+	if (updateBuild (skeleton, editor->folder (), err)) return true;
+	fl_alert ("%s", err.c_str ());
+	return false;
+}
+
+// --- Save, open ------------------------------------------------------------------
 
 static bool save () {
 	std::string err;
-	if (editor->conflict () && fl_choice ("The files have also changed outside.\nWrite yours over them?", "Cancel", "Write mine", nullptr) != 1) return false;
-	if (editor->save (err)) { status->copy_label ("Saved"); return true; }
-	fl_alert ("It can't be saved.\n%s", err.c_str ());
-	return false;
+	bool outside = editor->conflict () || textPage->conflict () || (config.dirty () && config.changedOutside ());
+	if (outside && fl_choice ("Some files have also changed outside.\nWrite yours over them?", "Cancel", "Write mine", nullptr) != 1) return false;
+	if (map.isApor && !aportadorOpen && map.wouldLose (config.number ("MAP_W"), config.number ("MAP_H"), config.number ("ROOM_H"))
+		&& fl_choice ("The map is going to be smaller, and there are tiles in what is left out.\nThey will be lost.", "Cancel", "Make it smaller", nullptr) != 1) return false;
+	if (map.isApor && !aportadorOpen) {
+		std::string rooms = renumber (map.w, config.number ("MAP_W"), false);
+		if (!rooms.empty ()) {
+			std::string q = "The map has another width, so its rooms have other numbers. To be the same rooms:\n" + rooms;
+			if (config.isOn ("ACTIVATE_SCRIPTING")) q += "\n\nLook at the rooms in the script too.";
+			int c = fl_choice ("%s", "Cancel", "Change them", "Leave them", q.c_str ());
+			if (!c) return false;
+			if (c == 1) renumber (map.w, config.number ("MAP_W"), true);
+		}
+	}
+	if (!editor->save (err) || !config.save (err) || !textPage->save (err)) { fl_alert ("Not everything could be saved.\n%s", err.c_str ()); return false; }
+	editor->checkOutside ();			// The names of the tiles depend on the settings
+	if (!pushToMap (err)) { fl_alert ("%s", err.c_str ()); return false; }
+	if (!map.isApor) loadMap ();
+	fillPage ();
+	title ();
+	say ("Saved");
+	return true;
 }
 
 // Can what is open be left? It asks if there are changes
 static bool leave () {
-	if (!editor->dirty ()) return true;
+	if (builder.running ()) { fl_alert ("The game is being built. Wait, or stop it."); return false; }
+	if (!isDirty ()) return true;
 	switch (fl_choice ("There are changes.", "Cancel", "Save", "Don't save")) {
 		case 1: return save ();
 		case 2: return true;
@@ -83,28 +351,218 @@ static bool leave () {
 static bool openFolder (std::string f, bool quiet = false) {
 	char abs [FL_PATH_MAX];
 	fl_filename_absolute (abs, sizeof abs, f.c_str ());
-	f = abs;
-	for (char &c : f) if (c == '\\') c = '/';
-	while (f.size () > 1 && f.back () == '/') f.pop_back ();
+	f = slashes (abs);
 
 	std::string err;
-	if (!editor->open (f, err)) {
+	Config c;
+	if (!c.load (f + "/dev/config.h", err) || !editor->open (f, err)) {
 		if (!quiet) fl_alert ("This is not the folder of a game.\n%s", err.c_str ());
 		return false;
 	}
-	prefs.set ("folder", f.c_str ());
-	prefs.flush ();
+	config = c;
+	textPage->closeAll ();
+	aportadorOpen = false;
+	loadMap ();
+	mapBehaviours = config.behaviours;
+	if (map.isApor && newer (f + "/map/mapa.apor", f + "/dev/config.h")) {
+		std::vector<int> b = map.behaviours ();
+		for (size_t i = 0; i < b.size (); i ++) config.setBehaviour ((int) i, b [i]);
+	}
+	buildPage->clear ();
+	makeTree ();
+	show (Node::TILES);
+	sizeToConfig ();
+	refreshMemory ();
+	title ();
+	setPref ("folder", f);
 	return true;
 }
 
-static std::string choose (int type, const char *t, const char *filter = nullptr, const char *preset = nullptr) {
+// Back from another program
+static void checkOutside () {
+	if (!editor->isOpen ()) return;
+	std::string err;
+	if (!config.dirty () && config.changedOutside ()) {
+		size_t pages = config.pages.size ();
+		Config c;
+		if (c.load (config.path (), err)) {
+			config = c;
+			if (config.pages.size () != pages) { makeTree (); show (Node::TILES); }
+		}
+	}
+	editor->checkOutside ();
+	textPage->checkOutside ();
+	if (map.isApor || map.changedOutside ()) pullFromMap ();
+	else loadMap ();
+	if (shown == Node::MAP || shown == Node::BEHAVIOURS) fillPage ();
+	title ();
+}
+
+static std::string choose (int type, const char *t, const char *filter = nullptr, const char *preset = nullptr, const std::string &dir = "") {
 	Fl_Native_File_Chooser c (type);
 	c.title (t);
 	if (filter) c.filter (filter);
 	if (preset) c.preset_file (preset);
 	c.options (Fl_Native_File_Chooser::SAVEAS_CONFIRM | Fl_Native_File_Chooser::USE_FILTER_EXT);
-	if (editor->isOpen ()) c.directory (editor->folder ().c_str ());
-	return c.show () == 0 ? c.filename () : "";
+	if (!dir.empty ()) c.directory (dir.c_str ());
+	else if (editor->isOpen ()) c.directory (editor->folder ().c_str ());
+	return c.show () == 0 ? slashes (c.filename ()) : "";
+}
+
+// --- Programs --------------------------------------------------------------------
+
+static bool isZ88dk (const std::string &f) { return !f.empty () && fileExists (f + "/bin/zcc" + EXE); }
+
+static std::string findZ88dk () {
+	const char *e = fl_getenv ("Z88DK");
+	for (const std::string &f : {pref ("z88dk"), slashes (e ? e : ""), std::string ("C:/z88dk10-orig"), home + "/env/z88dk"}) if (isZ88dk (f) && f.find (' ') == std::string::npos) return f;
+	return "";
+}
+
+static std::string chooseZ88dk () {
+	std::string f = choose (Fl_Native_File_Chooser::BROWSE_DIRECTORY, "The folder of z88dk 1.10");
+	if (f.empty ()) return "";
+	if (!isZ88dk (f)) { fl_alert ("There is no bin/zcc%s in\n%s", EXE, f.c_str ()); return ""; }
+	if (f.find (' ') != std::string::npos) { fl_alert ("This z88dk does not work in a folder with spaces in its name."); return ""; }
+	return f;
+}
+
+#ifdef _WIN32
+static bool installZ88dk () {
+	std::string err, to = "C:/z88dk10-orig";
+	fl_cursor (FL_CURSOR_WAIT);
+	Fl::check ();
+	bool ok = unzip (home + "/env/z88dk10-orig.zip", to, err);
+	fl_cursor (FL_CURSOR_DEFAULT);
+	if (!ok) fl_alert ("z88dk could not be installed.\n%s", err.c_str ());
+	return ok;
+}
+#endif
+
+static std::string needZ88dk () {
+	std::string f = findZ88dk ();
+	if (!f.empty ()) return f;
+	#ifdef _WIN32
+		if (fileExists (home + "/env/z88dk10-orig.zip")) {
+			int c = fl_choice ("The compiler, z88dk 1.10, is needed.\nIt comes with MK1_81. Install it in C:\\z88dk10-orig?", "Cancel", "Install it", "I have it...");
+			if (c == 1 && installZ88dk ()) return findZ88dk ();
+			if (c != 2) return "";
+		}
+	#else
+		if (fl_choice ("The compiler, z88dk 1.10, is needed.\ntools/linux/make_z88dk.sh makes it from its source.", "Cancel", "I have it...", nullptr) != 1) return "";
+	#endif
+	f = chooseZ88dk ();
+	if (!f.empty ()) setPref ("z88dk", f);
+	return f;
+}
+
+static std::string chooseEmulator () {
+	#ifdef _WIN32
+		return choose (Fl_Native_File_Chooser::BROWSE_FILE, "The emulator: EightyOne.exe", "Programs\t*.exe", nullptr, "C:/");
+	#else
+		return choose (Fl_Native_File_Chooser::BROWSE_FILE, "The emulator", nullptr, nullptr, "/usr/bin");
+	#endif
+}
+
+static void runGame () {
+	std::string p = editor->folder () + "/game.p", err;
+	if (!fileExists (p)) { fl_alert ("The game has not been built yet."); return; }
+	std::string e = pref ("emulator");
+	if (e.empty () || !fileExists (e)) {
+		if (fl_choice ("Which emulator opens the games? EightyOne, for example, set to a ZX81 with 16K.\nYou can change it later in Game > Programs.", "Cancel", "Choose it...", nullptr) != 1) return;
+		e = chooseEmulator ();
+		if (e.empty ()) return;
+		setPref ("emulator", e);
+	}
+	#ifdef _WIN32
+		for (char &c : p) if (c == '/') c = '\\';
+	#endif
+	static Child emulator;
+	if (!emulator.start (e, {p}, e.substr (0, e.rfind ('/')), err)) fl_alert ("%s", err.c_str ());
+}
+
+static void cbPrograms (Fl_Widget *, void *) {
+	Fl_Double_Window w (600, 190, "Programs");
+	w.set_modal ();
+	Fl_Input z (130, 20, 350, 26, "z88dk 1.10 "), e (130, 56, 350, 26, "Emulator ");
+	Fl_Button zb (490, 20, 90, 26, "Choose..."), eb (490, 56, 90, 26, "Choose...");
+	Fl_Box t (130, 88, 450, 40, "EightyOne, for example. It is started with the .p file of the game");
+	t.align (FL_ALIGN_INSIDE | FL_ALIGN_LEFT | FL_ALIGN_TOP);
+	t.labelsize (13);
+	Fl_Return_Button ok (490, 144, 90, 28, "OK");
+	Fl_Button cancel (390, 144, 90, 28, "Cancel");
+	z.value (findZ88dk ().c_str ());
+	e.value (pref ("emulator").c_str ());
+	auto pick = [] (Fl_Widget *b, void *p) {
+		std::string f = b->y () < 50 ? chooseZ88dk () : chooseEmulator ();
+		if (!f.empty ()) ((Fl_Input *) p)->value (f.c_str ());
+	};
+	zb.callback (pick, &z);
+	eb.callback (pick, &e);
+	static bool done;
+	done = false;
+	ok.callback ([] (Fl_Widget *b, void *) { done = true; b->window ()->hide (); });
+	cancel.callback ([] (Fl_Widget *b, void *) { b->window ()->hide (); });
+	w.end ();
+	w.position (win->x () + (win->w () - w.w ()) / 2, win->y () + 120);
+	w.show ();
+	while (w.shown ()) Fl::wait ();
+	if (!done) return;
+	std::string f = slashes (z.value ());
+	if (!f.empty () && !isZ88dk (f)) fl_alert ("There is no bin/zcc%s in\n%s", EXE, f.c_str ());
+	else setPref ("z88dk", f);
+	setPref ("emulator", slashes (e.value ()));
+}
+
+static void build (bool run) {
+	if (builder.running ()) return;
+	if (!mapError.empty () && map.isApor) { fl_alert ("%s", mapError.c_str ()); return; }
+	std::string z = needZ88dk (), err;
+	if (z.empty () || !save () || (map.isApor && !freshBuild ())) return;
+	const std::string &f = editor->folder ();
+	show (Node::BUILD);
+	buildPage->clear ();
+	removeFile (f + "/game.p");			// If something fails, there is not an old one
+	removeFile (f + "/dev/game.bin");
+	runAfter = run;
+	#ifdef _WIN32
+		std::string bat = f + "/comp.bat";
+		for (char &c : bat) if (c == '/') c = '\\';
+		for (char &c : z) if (c == '/') c = '\\';
+		std::vector<std::string> argv = {"cmd.exe", "/c", bat};
+	#else
+		std::vector<std::string> argv = {"/bin/sh", f + "/comp.sh"};
+	#endif
+	if (!builder.start (argv, f, {{"Z88DK", z}}, err)) { fl_alert ("%s", err.c_str ()); return; }
+	buildPage->busy (true);
+	say ("Building...");
+}
+
+static void built (int code) {
+	buildPage->busy (false);
+	refreshMemory ();
+	if (code || !fileExists (editor->folder () + "/game.p")) {
+		buildPage->add ("\nIt was not built.\n");
+		say (buildPage->bar->memory.known && buildPage->bar->memory.free < 0 ? "It does not fit in 16K" : "It was not built. What is wrong is in the page");
+		return;
+	}
+	buildPage->add ("\nReady: game.p\n");
+	say ("Ready: game.p");
+	if (runAfter) runGame ();
+}
+
+static void editMap (bool enemies) {
+	std::string exe = home + "/env/bin/" + SYSTEM + "/aportador" + EXE, err;
+	if (aportadorOpen || !mapError.empty ()) return;
+	if (!fileExists (exe)) { fl_alert ("Aportador is not in\n%s\n\nIt comes with MK1_81: keep churrera81 in its folder, next to src.", exe.c_str ()); return; }
+	if (!map.isApor && fl_choice ("The map and the enemies of this game are in text files.\nAportador needs its own project, map/mapa.apor. From now on, the map will be there.\n\nThe text files stay as mapa.txt.old and enems.txt.old", "Cancel", "Make the project", nullptr) != 1) return;
+	if (!freshBuild () || !save ()) return;
+	if (!map.isApor && !convertMap (true)) return;
+	std::vector<std::string> args = {"mapa.apor"};
+	if (enemies) args.insert (args.begin (), "--ponedor");
+	if (!aportador.start (exe, args, editor->folder () + "/map", err)) { fl_alert ("%s", err.c_str ()); return; }
+	aportadorOpen = true;
+	fillPage ();
 }
 
 // --- The menus ---------------------------------------------------------------
@@ -124,24 +582,25 @@ static void cbNew (Fl_Widget *, void *) {
 	if (!n || !*n) return;
 	std::string name = n;
 	for (unsigned char c : name) if (!isalnum (c) && c != '-' && c != '_') { fl_alert ("Only letters without accents, numbers, - and _"); return; }
-	std::string f = choose (Fl_Native_File_Chooser::BROWSE_DIRECTORY, ("Where to put " + name).c_str ()), err;
+	// Next to the last one, not inside it
+	std::string dir = editor->isOpen () ? editor->folder () : pref ("folder");
+	dir = dir.rfind ('/') == std::string::npos ? home : dir.substr (0, dir.rfind ('/'));
+	std::string f = choose (Fl_Native_File_Chooser::BROWSE_DIRECTORY, ("Where to put " + name).c_str (), nullptr, nullptr, dir), err;
 	if (f.empty ()) return;
 	f += "/" + name;
 	if (!newGame (skeleton, f, err)) { fl_alert ("%s", err.c_str ()); return; }
-	openFolder (f);
+	if (openFolder (f) && !map.isApor && mapError.empty ()) convertMap (false);
 }
 static void cbSample (Fl_Widget *w, void *) { openFolder (samples + "/" + w->label ()); }
-static void cbSave (Fl_Widget *, void *) { if (editor->dirty ()) save (); }
+static void cbSave (Fl_Widget *, void *) { if (isDirty ()) save (); }
 static void cbQuit (Fl_Widget *, void *) { if (leave ()) win->hide (); }
 
 static void cbExport (Fl_Widget *, void *) {
-	if (!editor->isOpen ()) return;
 	std::string f = choose (Fl_Native_File_Chooser::BROWSE_SAVE_FILE, "Export to PNG", "PNG\t*.png", editor->sheet () ? "sprites.png" : "tiles.png"), err;
 	if (!f.empty () && !editor->exportPng (f, err)) fl_alert ("%s:\n%s", f.c_str (), err.c_str ());
 }
 
 static void cbImport (Fl_Widget *, void *) {
-	if (!editor->isOpen ()) return;
 	std::string f = choose (Fl_Native_File_Chooser::BROWSE_FILE, "Import from PNG", "PNG\t*.png"), err;
 	if (!f.empty () && !editor->importPng (f, err)) fl_alert ("%s:\n%s", f.c_str (), err.c_str ());
 }
@@ -151,6 +610,15 @@ static void cbColour (Fl_Widget *, void *p) { editor->colour ((int) (fl_intptr_t
 static void cbAbout (Fl_Widget *, void *) {
 	fl_message_title (NAME);
 	fl_message ("%s\n\nThe companion application of MTE MK1_81,\nthe engine for ZX81 games.\n\nCopyleft 2026 The Mojon Twins. LGPLv3", NAME);
+}
+
+static void button (int what) {
+	switch (what) {
+		case BuildPage::BUILD: build (false); break;
+		case BuildPage::BUILD_RUN: build (true); break;
+		case BuildPage::RUN: runGame (); break;
+		case BuildPage::STOP: runAfter = false; builder.stop (); break;
+	}
 }
 
 static void makeMenu () {
@@ -173,13 +641,19 @@ static void makeMenu () {
 	add ("&Edit/Move up", FL_CTRL + FL_Up, cbOp, GfxEditor::UP);
 	add ("&Edit/Move down", FL_CTRL + FL_Down, cbOp, GfxEditor::DOWN);
 	add ("&Edit/Clear", FL_Delete, cbOp, GfxEditor::CLEAR);
-	add ("&Tools/Tiles", 't', [] (Fl_Widget *, void *) { editor->sheet (GfxEditor::TILES); });
-	add ("&Tools/Sprites", 's', [] (Fl_Widget *, void *) { editor->sheet (GfxEditor::SPRITES); }, 0, FL_MENU_DIVIDER);
+	add ("&Tools/Tiles", 't', [] (Fl_Widget *, void *) { show (Node::TILES); });
+	add ("&Tools/Sprites", 's', [] (Fl_Widget *, void *) { show (Node::SPRITES); }, 0, FL_MENU_DIVIDER);
 	add ("&Tools/Characters", 'c', [] (Fl_Widget *, void *) { editor->tool (GfxEditor::CHARACTERS); });
 	add ("&Tools/Paint", 'p', [] (Fl_Widget *, void *) { editor->tool (GfxEditor::PAINT); });
 	add ("&Tools/Paint black", 'b', cbColour, BLACK);
 	add ("&Tools/Paint white", 'w', cbColour, WHITE);
 	add ("&Tools/Paint grey", 'g', cbColour, GREY);
+	add ("&Game/&Build", FL_F + 5, [] (Fl_Widget *, void *) { build (false); });
+	add ("&Game/Build and &run", FL_F + 6, [] (Fl_Widget *, void *) { build (true); });
+	add ("&Game/R&un", FL_F + 7, [] (Fl_Widget *, void *) { runGame (); }, 0, FL_MENU_DIVIDER);
+	add ("&Game/Edit the &map", FL_F + 2, [] (Fl_Widget *, void *) { show (Node::MAP); editMap (false); });
+	add ("&Game/&Enemies and objects", FL_F + 3, [] (Fl_Widget *, void *) { show (Node::MAP); editMap (true); }, 0, FL_MENU_DIVIDER);
+	add ("&Game/&Programs...", 0, cbPrograms);
 	add ("&Help/&About...", 0, cbAbout);
 }
 
@@ -189,7 +663,7 @@ static void makeWelcome (int x, int y, int w, int h) {
 	Fl_Box *b = new Fl_Box (x, by, w, 40, NAME);
 	b->labelfont (FL_HELVETICA_BOLD);
 	b->labelsize (28);
-	b = new Fl_Box (x, by + 42, w, 24, "Tiles and sprites belong to a game. Make a new one, or open one you have.");
+	b = new Fl_Box (x, by + 42, w, 24, "Make a new game, or open one you have.");
 	b->labelsize (14);
 	by += 90;
 	if (skeleton.empty ()) {
@@ -220,10 +694,56 @@ static void makeWelcome (int x, int y, int w, int h) {
 	welcome->end ();
 }
 
+static void makeProject (int x, int y, int w, int h) {
+	const int TREE = 200;
+	project = new Fl_Group (x, y, w, h);
+	Fl_Group *left = new Fl_Group (x, y, TREE, h);
+	tree = new Fl_Tree (x + 6, y + 6, TREE - 6, h - 78);
+	tree->item_labelsize (14);
+	tree->linespacing (4);
+	tree->selectmode (FL_TREE_SELECT_SINGLE);
+	tree->clear_visible_focus ();			// The keys are for the page
+	tree->callback ([] (Fl_Widget *, void *) {
+		if (tree->callback_reason () != FL_TREE_REASON_SELECTED) return;
+		for (auto &n : nodes) if (n.item == tree->callback_item ()) { Node c = n; show (c); return; }
+		// A group: it opens and closes
+		if (tree->callback_item () != tree->root ()) { tree->callback_item ()->open_toggle (); tree->deselect (tree->callback_item (), 0); tree->redraw (); }
+	});
+	smallBar = new MemoryBar (x + 6, y + h - 66, TREE - 6, 22);
+	smallBar->tooltip ("The 16K, from the last build. Click to see more");
+	smallBar->callback ([] (Fl_Widget *, void *) { show (Node::BUILD); });
+	Fl_Button *b = new Fl_Button (x + 6, y + h - 36, 84, 30, "Build");
+	b->tooltip ("It saves everything first. F5");
+	b->clear_visible_focus ();
+	b->callback ([] (Fl_Widget *, void *) { build (false); });
+	b = new Fl_Button (x + 96, y + h - 36, TREE - 96, 30, "Build and run");
+	b->tooltip ("F6");
+	b->clear_visible_focus ();
+	b->callback ([] (Fl_Widget *, void *) { build (true); });
+	left->resizable (tree);
+	left->end ();
+
+	Fl_Group *right = new Fl_Group (x + TREE, y, w - TREE, h);
+	int px = x + TREE, pw = w - TREE;
+	editor = new GfxEditor (px, y, pw, h);
+	settingsPage = new SettingsPage (px, y, pw, h);
+	behavioursPage = new BehavioursPage (px, y, pw, h);
+	mapPage = new MapPage (px, y, pw, h);
+	buildPage = new BuildPage (px, y, pw, h);
+	textPage = new TextPage (px, y, pw, h);
+	right->end ();
+	project->resizable (right);
+	project->end ();
+	settingsPage->onChange = behavioursPage->onChange = textPage->onChange = title;
+	mapPage->onEdit = editMap;
+	buildPage->onButton = button;
+	builder.onOutput = [] (const std::string &s) { buildPage->add (s); };
+	builder.onExit = built;
+}
+
 static int events (int e, Fl_Window *w) {
 	int r = Fl::handle_ (e, w);
-	// Back from another program
-	if (e == FL_FOCUS && w == win && !Fl::modal ()) editor->checkOutside ();
+	if (e == FL_FOCUS && w == win && !Fl::modal ()) checkOutside ();
 	return r;
 }
 
@@ -249,47 +769,52 @@ int main (int argc, char **argv) {
 	fl_message_title_default (NAME);
 
 	// The folders of MK1_81, if the program is there
-	std::string here = programFolder ();
-	if (fileExists (here + "/src/gfx/tiles.txt") && fileExists (here + "/src/dev/engine.h")) skeleton = here + "/src";
-	samples = here + "/games";
+	home = programFolder ();
+	if (fileExists (home + "/src/gfx/tiles.txt") && fileExists (home + "/src/dev/engine.h")) skeleton = home + "/src";
+	samples = home + "/games";
 
-	win = new Fl_Double_Window (1260, 720, NAME);
-	menu = new Fl_Menu_Bar (0, 0, 1260, 26);
+	const int W = 1460, H = 760;
+	win = new Fl_Double_Window (W, H, NAME);
+	menu = new Fl_Menu_Bar (0, 0, W, 26);
 	menu->box (FL_FLAT_BOX);
 	menu->menu_box (FL_BORDER_BOX);			// Or they would be flat too
-	editor = new GfxEditor (0, 26, 1260, 670);
-	makeWelcome (0, 26, 1260, 670);
-	editor->hide ();
-	status = new Fl_Box (0, 696, 1260, 24);
+	Fl_Group *all = new Fl_Group (0, 26, W, H - 50);
+	makeWelcome (0, 26, W, H - 50);
+	makeProject (0, 26, W, H - 50);
+	project->hide ();
+	all->end ();
+	status = new Fl_Box (0, H - 24, W, 24);
 	status->box (FL_FLAT_BOX);
 	status->align (FL_ALIGN_INSIDE | FL_ALIGN_LEFT);
 	status->labelsize (12);
 	win->end ();
-	win->resizable (editor);
-	win->size_range (1060, 520);
+	win->resizable (all);
+	win->size_range (1200, 560);
 
 	// It has to fit in the screen, with its title and the bar of the system
 	int sx, sy, sw, sh;
 	Fl::screen_work_area (sx, sy, sw, sh);
-	int ww = std::min (1260, sw - 16), wh = std::min (720, sh - 48);
+	int ww = std::min (W, sw - 16), wh = std::min (H, sh - 48);
 	win->resize (sx + (sw - ww) / 2, sy + 32 + (sh - 40 - wh) / 2, ww, wh);
 	win->callback (cbQuit);
 	makeMenu ();
-	editor->onChange = title;
-	editor->onStatus = [] (const std::string &s) { status->copy_label (s.c_str ()); };
 
 	if (argc == 5) return commandLine (argv);
 
+	editor->onChange = [] () {
+		// The sheet can also be changed in the editor
+		Node::Kind k = editor->sheet () == GfxEditor::SPRITES ? Node::SPRITES : Node::TILES;
+		if ((shown == Node::TILES || shown == Node::SPRITES) && shown != k) { shown = k; for (auto &n : nodes) if (n.kind == k) selectNode (n); }
+		title ();
+	};
+	editor->onStatus = say;
 	win->show (1, argv);
 	Fl::event_dispatch (events);
 
 	if (argc > 1) openFolder (argv [1]);
-	else {
-		char *f = nullptr;
-		prefs.get ("folder", f, "");
-		if (f && *f) openFolder (f, true);
-		free (f);
-	}
+	else if (!pref ("folder").empty ()) openFolder (pref ("folder"), true);
+	menuState ();
 	title ();
+	Fl::add_timeout (0.7, watch);
 	return Fl::run ();
 }

@@ -1,13 +1,14 @@
 @echo off
 rem MTE MK1_81 - ZX81 16K build (Windows). comp.sh does the same on Linux.
-rem Needs z88dk 1.10 in C:\z88dk10-orig, and nothing else
-rem It is in env\z88dk10-orig.zip
+rem Needs z88dk 1.10, and nothing else. It is in env\z88dk10-orig.zip
+rem It has to be in C:\z88dk10-orig, or where the variable Z88DK says
 
 setlocal
 set game=game
 cd /d "%~dp0dev"
-set PATH=C:\z88dk10-orig\bin;%PATH%
-set Z80_OZFILES=C:\z88dk10-orig\lib\
+if not defined Z88DK set Z88DK=C:\z88dk10-orig
+set PATH=%Z88DK%\bin;%PATH%
+set Z80_OZFILES=%Z88DK%\lib\
 rem This config is ours. The stock zx81.cfg needs a library which is not in the zip
 set ZCCCFG=system\
 rem The converters. The games in games\ use those in src\
@@ -19,7 +20,10 @@ echo Converting assets
 if errorlevel 1 goto error
 %U%\ts81.exe ..\gfx\sprites.txt spriteset.bin
 if errorlevel 1 goto error
-%U%\rooms81.exe ..\map\mapa.txt ..\enems\enems.txt rooms.bin rooms.h config.h
+rem The map of Aportador, if there is one, or the .txt files
+set MAP=..\map\mapa.txt ..\enems\enems.txt
+if exist ..\map\mapa.apor set MAP=..\map\mapa.apor -
+%U%\rooms81.exe %MAP% rooms.bin rooms.h config.h
 if errorlevel 1 goto error
 %U%\scr81.exe ..\gfx\title.txt title.bin
 if errorlevel 1 goto error

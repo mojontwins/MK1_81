@@ -23,7 +23,10 @@ done
 echo "Converting assets"
 $U/linux/ts81 ../gfx/tiles.txt tileset.bin
 $U/linux/ts81 ../gfx/sprites.txt spriteset.bin
-$U/linux/rooms81 ../map/mapa.txt ../enems/enems.txt rooms.bin rooms.h config.h
+# The map of Aportador, if there is one, or the .txt files
+MAP="../map/mapa.txt ../enems/enems.txt"
+[ -f ../map/mapa.apor ] && MAP="../map/mapa.apor -"
+$U/linux/rooms81 $MAP rooms.bin rooms.h config.h
 $U/linux/scr81 ../gfx/title.txt title.bin
 $U/linux/scr81 ../gfx/ending.txt ending.bin
 if [ -f ../script/script.spt ]; then

@@ -44,7 +44,9 @@ public:
 	void paste ();
 	void addCell ();
 	void removeLast ();
+	const std::vector<Cell> &cells (int which) const;	// As they are now
 	bool exportPng (const std::string &file, std::string &err);
+	bool exportPng (int which, const std::string &file, std::string &err);
 	bool importPng (const std::string &file, std::string &err);
 
 	enum Op { FLIP_H, FLIP_V, INVERT, LEFT, RIGHT, UP, DOWN, CLEAR };
