@@ -2,6 +2,7 @@
 // Copyleft 2026 The Mojon Twins
 
 #include "gfxeditor.h"
+#include "files.h"
 
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
@@ -16,8 +17,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
-#include <iterator>
 #include <sstream>
 #include <vector>
 
@@ -53,8 +52,9 @@ static std::string hex (int code) {
 }
 
 static std::string readAll (const std::string &file) {
-	std::ifstream f (file, std::ios::binary);
-	return std::string ((std::istreambuf_iterator<char> (f)), std::istreambuf_iterator<char> ());
+	std::string t;
+	readFile (file, t);
+	return t;
 }
 
 // ---------------------------------------------------------------------------
@@ -500,7 +500,7 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	}
 	Fl_Button *b;
 	b = new Fl_Button (X + M + 210, Y + M, 30, 26, "@+");
-	b->tooltip ("A new one, at the end");
+	b->tooltip ("Add a new one, at the end");
 	b->callback ([] (Fl_Widget *w, void *p) { impl (w, p)->ed->addCell (); }, d);
 	b->clear_visible_focus ();
 	b = new Fl_Button (X + M + 244, Y + M, 30, 26, "@line");
@@ -571,13 +571,12 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	d->palette = new Palette (rx, Y + 40, 385, 193, d);
 	t = new Fl_Box (rx, Y + 246, 256, 22, "In the game");
 	t->align (FL_ALIGN_INSIDE | FL_ALIGN_LEFT);
-	d->preview = new Preview (rx, Y + 272, 288, 288, d);
-	Fl_Light_Button *g = new Fl_Light_Button (rx, Y + 572, 80, 26, "Grid");
+	d->preview = new Preview (rx, Y + 272, 288, H - 272 - M, d);
+	Fl_Light_Button *g = new Fl_Light_Button (rx + 305, Y + M, 80, 26, "Grid");
 	g->value (1);
 	g->clear_visible_focus ();
 	g->callback ([] (Fl_Widget *w, void *p) { Impl *d = impl (w, p); d->grid = ((Fl_Light_Button *) w)->value (); d->canvas->redraw (); }, d);
-	Fl_Box *rest = new Fl_Box (rx, Y + 606, right, H - 606);
-	r->resizable (rest);
+	r->resizable (d->preview);
 	r->end ();
 
 	end ();

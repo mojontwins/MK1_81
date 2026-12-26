@@ -2,13 +2,11 @@
 // Copyleft 2026 The Mojon Twins
 
 #include "gfx.h"
+#include "files.h"
 #include "font81.h"
 
 #include <cctype>
 #include <cstdio>
-#include <cstring>
-#include <fstream>
-#include <sstream>
 
 // ---------------------------------------------------------------------------
 // Characters and dots
@@ -257,28 +255,16 @@ std::string GfxFile::text () const {
 }
 
 bool GfxFile::load (const std::string &fn, std::string &err) {
-	std::ifstream f (fn, std::ios::binary);
-	if (!f) { err = "can't open it"; return false; }
-	std::stringstream s;
-	s << f.rdbuf ();
-	if (!parse (s.str (), err)) return false;
+	std::string t;
+	if (!readFile (fn, t)) { err = "can't open it"; return false; }
+	if (!parse (t, err)) return false;
 	file = fn;
 	return true;
 }
 
 bool GfxFile::saveAs (const std::string &fn, std::string &err) {
 	std::string t = text ();
-
-	// To another file first: if something fails, the old one is still there
-	std::string tmp = fn + ".new";
-	{
-		std::ofstream f (tmp, std::ios::binary);
-		f << t;
-		f.close ();
-		if (!f) { remove (tmp.c_str ()); err = "can't write it"; return false; }
-	}
-	remove (fn.c_str ());
-	if (rename (tmp.c_str (), fn.c_str ())) { err = "can't replace it. What you have is in " + tmp; return false; }
+	if (!writeFile (fn, t, err)) return false;
 
 	file = fn;
 	// The new cells are lines of the file from now on

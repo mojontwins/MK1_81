@@ -28,7 +28,7 @@ if (NOT FLTK_FOUND)
 	endif ()
 endif ()
 
-add_executable (churrera81 WIN32 src/main.cpp src/gfx.cpp src/gfxeditor.cpp)
+add_executable (churrera81 WIN32 src/main.cpp src/files.cpp src/gfx.cpp src/gfxeditor.cpp)
 target_link_libraries (churrera81 PRIVATE fltk::images fltk::fltk)
 if (MINGW)
 	# A program that needs no DLLs
@@ -37,4 +37,4 @@ else ()
 	target_link_options (churrera81 PRIVATE -static-libstdc++ -static-libgcc)
 endif ()
 
-add_executable (gfx_test EXCLUDE_FROM_ALL tests/gfx_test.cpp src/gfx.cpp)
+add_executable (gfx_test EXCLUDE_FROM_ALL tests/gfx_test.cpp src/gfx.cpp src/files.cpp)

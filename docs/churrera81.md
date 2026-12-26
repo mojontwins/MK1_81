@@ -2,7 +2,15 @@
 
 The companion application of MK1_81. For now it has the editor of tiles and sprites.
 
-Run `churrera81.exe` on Windows, or `./churrera81` on Linux. Nothing else is needed. With **File > Open**, choose the folder of your game: a copy of `src`, or one in `games`. Next time it opens the same one.
+Run `churrera81.exe` on Windows, or `./churrera81` on Linux. Nothing else is needed, but keep it in the folder of MK1_81, next to `src`.
+
+Tiles and sprites belong to a game, so first:
+
+- **New game** makes one, a copy of `src` with the name you give it, wherever you want.
+- **Open a game** asks for the folder of one you have.
+- Or choose one of the sample games.
+
+Next time it opens the same one.
 
 It edits `gfx/tiles.txt` and `gfx/sprites.txt`. Your comments and the layout of the files stay as they are.
 
