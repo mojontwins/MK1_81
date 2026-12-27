@@ -136,6 +136,8 @@ bool oldBuild (const std::string &folder) {
 bool updateBuild (const std::string &skeleton, const std::string &folder, std::string &err) {
 	std::error_code e;
 	for (const char *n : {"/comp.bat", "/comp.sh"}) {
+		std::string a, b;
+		if (readFile (skeleton + n, a) && readFile (folder + n, b) && a == b) continue;
 		if (!toOld (folder + n, err)) return false;
 		fs::copy_file (path (skeleton + n), path (folder + n), e);
 		if (e) { err = "can't copy " + skeleton + n; return false; }
@@ -146,4 +148,22 @@ bool updateBuild (const std::string &skeleton, const std::string &folder, std::s
 		if (i->is_regular_file (e)) fs::copy_file (i->path (), path (folder + "/utils") / i->path ().filename (), fs::copy_options::overwrite_existing, e);
 	if (e) err = "can't copy " + skeleton + "/utils";
 	return !e;
+}
+
+bool updateEngine (const std::string &skeleton, const std::string &folder, int &changed, std::string &err) {
+	std::error_code e;
+	std::vector<std::string> v;
+	changed = 0;
+	for (const char *n : {"assets.h", "churromain.c", "definitions.h", "engine.h", "mainloop.h", "scripting.h", "ult81.h", "zx81.h"}) v.push_back (std::string ("/dev/") + n);
+	for (auto &n : files (skeleton + "/dev/system")) if (n.compare (0, 4, "mk81") == 0) v.push_back ("/dev/system/" + n);
+	for (auto &n : v) {
+		std::string a, b;
+		if (!readFile (skeleton + n, a)) { err = "can't open " + skeleton + n; return false; }
+		bool there = readFile (folder + n, b);
+		if (there && a == b) continue;
+		if (there && !toOld (folder + n, err)) return false;
+		if (!makeFolders (folder + n) || !writeFile (folder + n, a, err)) { err = "can't write " + folder + n; return false; }
+		changed ++;
+	}
+	return updateBuild (skeleton, folder, err);
 }

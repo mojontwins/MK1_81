@@ -19,6 +19,14 @@
 #include <string>
 #include <vector>
 
+// Fl_Text_Display and Fl_Text_Editor, right also where the letters are not a
+// whole number of pixels wide, as in Windows with the screen at 150%
+template <class B> class Code : public B {
+public:
+	Code (int x, int y, int w, int h) : B (x, y, w, h) {}
+	void draw () override;
+};
+
 // A page of config.h
 class SettingsPage : public Fl_Group {
 public:
@@ -88,7 +96,7 @@ public:
 	std::function<void (int)> onButton;
 private:
 	Fl_Button *buttons [4];
-	Fl_Text_Display *out;
+	Code<Fl_Text_Display> *out;
 };
 
 // The text files: code, script and, for now, the screens
@@ -114,6 +122,6 @@ private:
 	std::vector<std::unique_ptr<Doc>> docs;
 	Doc *now = nullptr;
 	Fl_Box *title;
-	Fl_Text_Editor *editor;
+	Code<Fl_Text_Editor> *editor;
 	static void modified (int, int ins, int del, int, const char *, void *p);
 };

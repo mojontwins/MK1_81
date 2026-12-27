@@ -565,6 +565,19 @@ static void editMap (bool enemies) {
 	fillPage ();
 }
 
+static void cbUpdate (Fl_Widget *, void *) {
+	const std::string &f = editor->folder ();
+	if (skeleton.empty ()) { fl_alert ("The engine is in the folder src of MK1_81, and I can't find it.\n\nPut churrera81 in the folder of MK1_81, next to src."); return; }
+	if (f == skeleton || f.compare (0, samples.size () + 1, samples + "/") == 0) { fl_message ("This game is part of MK1_81: it comes with its engine."); return; }
+	if (builder.running () || fl_choice ("Bring to this game the engine, comp.* and utils that are now in src?\n\nGraphics, map, script, settings, custom code and screens.h stay as they are.\nThe files of the engine that were different stay as .old", "Cancel", "Bring them", nullptr) != 1 || !save ()) return;
+	std::string err;
+	int n;
+	bool ok = updateEngine (skeleton, f, n, err);
+	textPage->checkOutside ();
+	if (!ok) fl_alert ("%s", err.c_str ());
+	else say ("The engine is up to date. Files changed: " + std::to_string (n));
+}
+
 // --- The menus ---------------------------------------------------------------
 
 static void cbOpen (Fl_Widget *, void *) {
@@ -650,9 +663,10 @@ static void makeMenu () {
 	add ("&Tools/Paint grey", 'g', cbColour, GREY);
 	add ("&Game/&Build", FL_F + 5, [] (Fl_Widget *, void *) { build (false); });
 	add ("&Game/Build and &run", FL_F + 6, [] (Fl_Widget *, void *) { build (true); });
-	add ("&Game/R&un", FL_F + 7, [] (Fl_Widget *, void *) { runGame (); }, 0, FL_MENU_DIVIDER);
+	add ("&Game/Run", FL_F + 7, [] (Fl_Widget *, void *) { runGame (); }, 0, FL_MENU_DIVIDER);
 	add ("&Game/Edit the &map", FL_F + 2, [] (Fl_Widget *, void *) { show (Node::MAP); editMap (false); });
 	add ("&Game/&Enemies and objects", FL_F + 3, [] (Fl_Widget *, void *) { show (Node::MAP); editMap (true); }, 0, FL_MENU_DIVIDER);
+	add ("&Game/&Update the engine...", 0, cbUpdate);
 	add ("&Game/&Programs...", 0, cbPrograms);
 	add ("&Help/&About...", 0, cbAbout);
 }

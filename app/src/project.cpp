@@ -246,8 +246,9 @@ bool Map::fromText (const Config &c, std::string &err) {
 		bool ok = s.eof ();
 		if (ok && what == "room" && v.size () == 1 && v [0] >= 0 && v [0] < w * h) n = v [0];
 		else if (ok && n >= 0 && what == "enemy" && (v.size () == 5 || v.size () == 6)) {
-			int steps = v.size () == 6 ? v [5] : 1;
-			member (rooms.a [n], "enemies")->push (list ({v [0], v [1], v [2], v [3], v [4], steps == 4 ? 1 : steps == 2 ? 2 : 4, 0, 0}));
+			int steps = v.size () == 6 ? v [5] : 1, speed = steps == 4 ? 1 : steps == 2 ? 2 : 4;
+			if (v [1] == v [3] && v [2] == v [4]) speed = 0;
+			member (rooms.a [n], "enemies")->push (list ({v [0], v [1], v [2], v [3], v [4], speed, 0, 0}));
 		} else if (ok && n >= 0 && v.size () == 2 && (what == "object" || what == "key" || what == "refill"))
 			rooms.a [n].set ("hotspot", list ({v [0], v [1], what == "object" ? 1 : what == "key" ? 2 : 3}));
 		else { err = error (ef, l, "I don't understand it"); return false; }

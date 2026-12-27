@@ -61,6 +61,17 @@ int main (int argc, char **argv) {
 		for (int r = 0; r < w * h; r ++) CHECK (m.hotspot (r).type == n.hotspot (r).type && m.enemies (r).size () == n.enemies (r).size ());
 	}
 
+	// An old game, with an engine that someone changed
+	std::string g = tmp + "/old";
+	int n;
+	CHECK (newGame (top + "/src", g, err));
+	std::string mine = get (g + "/dev/engine.h") + "// Mine";
+	CHECK (writeFile (g + "/dev/engine.h", mine, err) && writeFile (g + "/dev/custom.h", "mine", err));
+	CHECK (updateEngine (top + "/src", g, n, err) && n == 1);
+	CHECK (get (g + "/dev/engine.h") == get (top + "/src/dev/engine.h") && get (g + "/dev/engine.h.old") == mine && get (g + "/dev/custom.h") == "mine");
+	CHECK (!fileExists (g + "/comp.bat.old"));
+	CHECK (updateEngine (top + "/src", g, n, err) && n == 0);
+
 	CHECK (unzip (top + "/env/z88dk10-orig.zip", tmp + "/z88dk", err));
 	CHECK (fileExists (tmp + "/z88dk/bin/zcc.exe") && fileExists (tmp + "/z88dk/lib"));
 	printf ("project_test: all right\n");

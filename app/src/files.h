@@ -30,3 +30,6 @@ void removeFile (const std::string &file);
 bool oldBuild (const std::string &folder);
 // Brings comp.bat, comp.sh and utils from the skeleton. The old comp.* stay as .old
 bool updateBuild (const std::string &skeleton, const std::string &folder, std::string &err);
+// That, and the engine. Like tools/update_games.sh. The files which were different stay
+// as .old, and changed is how many
+bool updateEngine (const std::string &skeleton, const std::string &folder, int &changed, std::string &err);

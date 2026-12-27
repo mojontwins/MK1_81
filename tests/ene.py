@@ -36,4 +36,12 @@ for indent in None, 1:
 	open(T + "t.apor", "w").write(json.dumps(j, indent=indent))
 	subprocess.run([TOP + "/src/utils/linux/rooms81", T + "t.apor", "-", T + "o.bin", T + "o.h", G + "dev/config.h"], check=True, stdout=subprocess.DEVNULL)
 	if open(T + "o.bin", "rb").read() != want: sys.exit("ene.py: .apor: not the same rooms")
+# With speed 0, an enemy stays where it starts
+def rooms_with(e):
+	k = next(r for r in j["screens"] if r["enemies"])
+	k["enemies"][0] = e
+	open(T + "t.apor", "w").write(json.dumps(j))
+	subprocess.run([TOP + "/src/utils/linux/rooms81", T + "t.apor", "-", T + "o.bin", T + "o.h", G + "dev/config.h"], check=True, stdout=subprocess.DEVNULL)
+	return open(T + "o.bin", "rb").read()
+if rooms_with([1, 2, 3, 5, 3, 0, 0, 0]) != rooms_with([1, 2, 3, 2, 3, 4, 0, 0]): sys.exit("ene.py: speed 0 is not static")
 print(".apor, .map and .ene files are read right")

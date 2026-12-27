@@ -744,7 +744,7 @@ void flick_screen (void) {
 			gpx = 0;
 			player.x = 0;
 		}
-	#else
+	#elif MAP_W > 1
 		if (player.x == 0 && player.vx < 0) {
 			if (x_pant
 			#ifdef ENABLE_CUSTOM_FLICK
@@ -783,7 +783,9 @@ void flick_screen (void) {
 		} else {
 			player.vy = 0;
 		}
-	} else if (player.y == MAX_GPY * 64 && player.vy > 0) {
+	}
+	#if MAP_H > 1
+	else if (player.y == MAX_GPY * 64 && player.vy > 0) {
 		if (y_pant < MAP_H - 1
 		#ifdef ENABLE_CUSTOM_FLICK
 				&& flick_down ()
@@ -794,6 +796,7 @@ void flick_screen (void) {
 			player.y = 0;
 		}
 	}
+	#endif
 }
 
 #ifndef PLAYER_MOGGY_STYLE

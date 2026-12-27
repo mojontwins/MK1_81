@@ -133,16 +133,18 @@ static void enems_txt (const char *fn) {
 	}
 }
 
-// The speed of Ponedor to steps per cell: 1 is slow, 2 normal, 4 fast. 0, what Aportador
-// gives to a new enemy, is normal
-static int steps_of (int speed) {
-	return speed == 1 ? 4 : speed < 4 ? 2 : 1;
+// From Aportador and Ponedor: t, x1, y1, x2, y2, speed. 0 is static, 1 slow, 2 normal and
+// 4 fast. For the engine, an enemy which ends where it starts does not move
+static void add_ponedor (const char *where, int n, const int *v) {
+	int still = v [5] <= 0;
+
+	add_enemy (where, n, v [0], v [1], v [2], v [still ? 1 : 3], v [still ? 2 : 4], still ? 1 : v [5] == 1 ? 4 : v [5] < 4 ? 2 : 1);
 }
 
 // After the header, the enemies of every room, and then the hotspots of every room:
 // x, y, type, or in old files just xy, type
 static void enems_ene (const char *fn) {
-	int size, n, i, per, hot;
+	int size, n, i, k, per, hot, v [6];
 	byte *e = read_file (fn, &size), *r;
 	char where [300];
 
@@ -162,7 +164,11 @@ static void enems_ene (const char *fn) {
 		snprintf (where, sizeof where, "%.200s, room %d", fn, n);
 		for (i = 0; i < per; i ++, r += 8) {
 			if (r [0]) {
-				add_enemy (where, n, r [0], r [1], r [2], r [3], r [4], steps_of (r [5]));
+				for (k = 0; k < 6; k ++) {
+					v [k] = r [k];
+				}
+
+				add_ponedor (where, n, v);
 			}
 		}
 	}
@@ -374,7 +380,7 @@ static byte *read_apor (const char *fn, int *size) {
 
 						do {
 							if (js_list (v, 8) >= 6 && v [0] && room < n_rooms) {
-								add_enemy (where, room, v [0], v [1], v [2], v [3], v [4], steps_of (v [5]));
+								add_ponedor (where, room, v);
 							}
 						} while (js_is (','));
 						js_need (']');

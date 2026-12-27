@@ -179,7 +179,7 @@ A file from Ponedor (`.ene`) also works. Change the name in `comp.bat` or `comp.
 If the game has `map/mapa.apor`, a project of Aportador, the map, enemies and objects are taken from there, and `mapa.txt` and `enems.txt` are not used. [Churrera '81](churrera81.md) makes it and opens it for you.
 
 - Object, key and refill are hotspots of type 1, 2 and 3.
-- The speed of an enemy, `n`, is 1 slow, 2 normal or 4 fast. If you leave it at 0, it is normal.
+- The speed of an enemy, `n`, is 0 static, 1 slow, 2 normal or 4 fast. A new enemy has 0, so give it a speed or it will not move. Fanties have their own speed.
 
 ## 6. Graphics
 

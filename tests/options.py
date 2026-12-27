@@ -67,7 +67,7 @@ class Game:
 			open(d + "/src/dev/custom.h", "w").write(s)
 		if script: open(d + "/src/script/script.spt", "w").write(script)
 		r = subprocess.run([d + "/src/comp.sh"], capture_output=True, text=True)
-		bad = [l for l in (r.stdout + r.stderr).split("\n") if re.search("warning:|error|DOES NOT", l, re.I) and not re.search("ld.so|Unreachable", l)]    # One room has nowhere to flick to
+		bad = [l for l in (r.stdout + r.stderr).split("\n") if re.search("warning:|error|DOES NOT", l, re.I) and "ld.so" not in l]
 		if r.returncode or bad: sys.exit("%s does not build:\n%s" % (name, "\n".join(bad) or r.stderr[-1500:]))
 		self.free = int(re.search(r"(\d+)  free", r.stdout)[1])
 		shutil.copy(d + "/src/game.p", TOP + "/demos/%s.p" % name)
