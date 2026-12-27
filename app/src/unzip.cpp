@@ -3,6 +3,7 @@
 
 #include "unzip.h"
 #include "files.h"
+#include "i18n.h"
 
 #include <zlib.h>
 
@@ -14,8 +15,8 @@ static unsigned get (const std::string &d, size_t p, int n) {
 
 bool unzip (const std::string &zip, const std::string &folder, std::string &err) {
 	std::string d;
-	if (!readFile (zip, d)) { err = "can't open " + zip; return false; }
-	err = zip + " is damaged";
+	if (!readFile (zip, d)) { err = tr ("can't open ") + zip; return false; }
+	err = zip + tr (" is damaged");
 	if (d.size () < 22) return false;
 
 	// The list of files is at the end
@@ -49,7 +50,7 @@ bool unzip (const std::string &zip, const std::string &folder, std::string &err)
 			if (r != Z_STREAM_END || z.avail_out) return false;
 		} else return false;
 		if (crc32 (0, (const Bytef *) out.data (), (uInt) out.size ()) != crc) return false;
-		if (!makeFolders (folder + "/" + name) || !writeFile (folder + "/" + name, out, err)) { err = "can't write " + folder + "/" + name; return false; }
+		if (!makeFolders (folder + "/" + name) || !writeFile (folder + "/" + name, out, err)) { err = tr ("can't write ") + folder + "/" + name; return false; }
 	}
 	err.clear ();
 	return true;

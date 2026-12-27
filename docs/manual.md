@@ -364,7 +364,9 @@ To make room: turn off what you don't use, repeat tiles in rooms (runs of the sa
 
 To try a room quickly, set `SCR_INICIO`, `PLAYER_INI_X` and `PLAYER_INI_Y` to it.
 
-`tools/emu` has two programs for Linux. They need a ZX81 ROM, which is not included.
+In [Churrera '81](churrera81.md#can-it-be-won), **Can it be won?** looks for a way to finish your game.
+
+`tools/emu` has two programs for Linux, and that is one of them. They need a ZX81 ROM, which is not included. With `solve`, `-` instead of the ROM also works.
 
     cd tools/emu
     gcc -O3 -w -o solve solve.c z80.c

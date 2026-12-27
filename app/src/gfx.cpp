@@ -4,9 +4,11 @@
 #include "gfx.h"
 #include "files.h"
 #include "font81.h"
+#include "i18n.h"
 
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 
 // ---------------------------------------------------------------------------
 // Characters and dots
@@ -171,7 +173,7 @@ bool GfxFile::parse (const std::string &text, std::string &err) {
 		if (end == std::string::npos) end = l.size ();
 		Line line;
 		if (a == std::string::npos || a >= end) {
-			if (row) return fail ("a strip needs 4 rows");
+			if (row) return fail (tr ("a strip needs 4 rows"));
 			line.text = l;
 			ls.push_back (line);
 			continue;
@@ -183,11 +185,11 @@ bool GfxFile::parse (const std::string &text, std::string &err) {
 			std::array<uint8_t, 4> g;
 			for (int i = 0; i < 4; i ++, q += 2) {
 				int hi = q < end ? hexDigit (l [q]) : -1, lo = q + 1 < end ? hexDigit (l [q + 1]) : -1;
-				if (hi < 0 || lo < 0) return fail ("expected groups of 8 hex digits");
+				if (hi < 0 || lo < 0) return fail (tr ("expected groups of 8 hex digits"));
 				g [i] = (uint8_t) (hi << 4 | lo);
-				if (!goodCode (g [i])) return fail ("a code from 40 to 7F or from C0 is not a character");
+				if (!goodCode (g [i])) return fail (tr ("a code from 40 to 7F or from C0 is not a character"));
 			}
-			if (q < end && l [q] != ' ' && l [q] != '\t') return fail ("expected groups of 8 hex digits");
+			if (q < end && l [q] != ' ' && l [q] != '\t') return fail (tr ("expected groups of 8 hex digits"));
 			groups.push_back (g);
 			last = q;
 			while (q < end && (l [q] == ' ' || l [q] == '\t')) q ++;
@@ -197,7 +199,7 @@ bool GfxFile::parse (const std::string &text, std::string &err) {
 			first = (int) cs.size ();
 			perRow = (int) groups.size ();
 			cs.resize (cs.size () + groups.size ());
-		} else if ((int) groups.size () != perRow) return fail ("rows of different width");
+		} else if ((int) groups.size () != perRow) return fail (tr ("rows of different width"));
 		for (int i = 0; i < perRow; i ++) for (int x = 0; x < 4; x ++) cs [first + i][row * 4 + x] = groups [i][x];
 
 		line.first = first;
@@ -208,7 +210,7 @@ bool GfxFile::parse (const std::string &text, std::string &err) {
 		ls.push_back (line);
 		row = (row + 1) & 3;
 	}
-	if (row) return fail ("a strip needs 4 rows");
+	if (row) return fail (tr ("a strip needs 4 rows"));
 
 	cells = cs;
 	lines = ls;
@@ -256,7 +258,7 @@ std::string GfxFile::text () const {
 
 bool GfxFile::load (const std::string &fn, std::string &err) {
 	std::string t;
-	if (!readFile (fn, t)) { err = "can't open it"; return false; }
+	if (!readFile (fn, t)) { err = tr ("can't open it"); return false; }
 	if (!parse (t, err)) return false;
 	file = fn;
 	return true;
@@ -275,3 +277,83 @@ bool GfxFile::saveAs (const std::string &fn, std::string &err) {
 }
 
 bool GfxFile::save (std::string &err) { return saveAs (file, err); }
+
+// --- A full screen ---------------------------------------------------------------
+
+int mirrorChar (int code, bool vertical) {
+	int d [4];
+	if (!charToDots (code, d)) return -1;
+	int m [4] = {d [1], d [0], d [3], d [2]}, v [4] = {d [2], d [3], d [0], d [1]};
+	return dotsToChar (vertical ? v : m);
+}
+
+int charFromAscii (int c) {
+	static const char *signs = " \1\1\1\1\1\1\1\1\1\1\"\1$:?()><=+-*/;,.";		// \1: these can't be typed
+	if (c >= 'a' && c <= 'z') c += 'A' - 'a';
+	if (c >= 'A' && c <= 'Z') return 0x26 + c - 'A';
+	if (c >= '0' && c <= '9') return 0x1c + c - '0';
+	if (c < ' ') return -1;
+	const char *p = strchr (signs, c);
+	return p ? (int) (p - signs) : -1;
+}
+
+bool ScreenFile::parse (const std::string &t, std::string &err) {
+	std::vector<std::string> b, a;
+	std::array<uint8_t, W * H> c;
+	size_t n = 0;
+	int high = -1, number = 0;
+	std::string l;
+	auto line = [&] () {
+		number ++;
+		bool some = false;
+		for (char k : l) {
+			if (k == ';') break;
+			if (k == ' ' || k == '\t') continue;
+			int v = k >= '0' && k <= '9' ? k - '0' : k >= 'A' && k <= 'F' ? k - 'A' + 10 : k >= 'a' && k <= 'f' ? k - 'a' + 10 : -1;
+			if (v < 0) { err = tr ("line ") + std::to_string (number) + ": '" + k + tr ("' is not a hex digit"); return false; }
+			some = true;
+			if (high < 0) { high = v; continue; }
+			v |= high << 4;
+			high = -1;
+			if (!goodCode (v)) { err = tr ("line ") + std::to_string (number) + ": " + tr ("a code from 40 to 7F or from C0 is not a character"); return false; }
+			if (n < c.size ()) c [n] = (uint8_t) v;
+			n ++;
+		}
+		if (!some) (n ? a : b).push_back (l);
+		return true;
+	};
+	for (char k : t) {
+		if (k == '\r') continue;
+		if (k != '\n') { l += k; continue; }
+		if (!line ()) return false;
+		l.clear ();
+	}
+	if (!l.empty () && !line ()) return false;
+	if (n != c.size () || high >= 0) { err = tr ("it should have 768 characters, and it has ") + std::to_string (n); return false; }
+	cells = c; before = b; after = a;
+	crlf = t.find ("\r\n") != std::string::npos;
+	return true;
+}
+
+std::string ScreenFile::text () const {
+	std::string t, e = crlf ? "\r\n" : "\n";
+	char h [4];
+	for (auto &l : before) t += l + e;
+	for (int i = 0; i < W * H; i ++) {
+		snprintf (h, sizeof h, "%02X", cells [i]);
+		t += h;
+		if (i % W == W - 1) t += e;
+	}
+	for (auto &l : after) t += l + e;
+	return t;
+}
+
+bool ScreenFile::load (const std::string &f, std::string &err) {
+	std::string t;
+	if (!readFile (f, t)) { err = tr ("can't open it"); return false; }
+	if (!parse (t, err)) return false;
+	file = f;
+	return true;
+}
+
+bool ScreenFile::save (std::string &err) { return writeFile (file, text (), err); }

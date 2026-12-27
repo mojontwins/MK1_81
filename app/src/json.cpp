@@ -2,6 +2,7 @@
 // Copyleft 2026 The Mojon Twins
 
 #include "json.h"
+#include "i18n.h"
 
 #include <cmath>
 #include <cstdio>
@@ -57,7 +58,7 @@ struct Parser {
 	}
 
 	bool fail (const std::string &m) {
-		if (err.empty ()) err = "line " + std::to_string (line) + ": " + m;
+		if (err.empty ()) err = tr ("line ") + std::to_string (line) + ": " + m;
 		return false;
 	}
 
@@ -68,7 +69,7 @@ struct Parser {
 	}
 
 	bool str (std::string &out) {
-		if (t [p] != '"') return fail ("a string was expected");
+		if (t [p] != '"') return fail (tr ("a string was expected"));
 		p ++;
 		while (p < t.size () && t [p] != '"') {
 			char c = t [p ++];
@@ -82,7 +83,7 @@ struct Parser {
 					case 'b': out += '\b'; break;
 					case 'f': out += '\f'; break;
 					case 'u': {
-						if (p + 4 > t.size ()) return fail ("incomplete \\u");
+						if (p + 4 > t.size ()) return fail (tr ("incomplete \\u"));
 						unsigned cp = strtoul (t.substr (p, 4).c_str (), nullptr, 16);
 						p += 4;
 						// A UTF-8 (sin pares sustitutos: no los escribimos)
@@ -98,14 +99,14 @@ struct Parser {
 				out += c;
 			}
 		}
-		if (p >= t.size ()) return fail ("string without an end");
+		if (p >= t.size ()) return fail (tr ("string without an end"));
 		p ++;
 		return true;
 	}
 
 	bool value (Json &j) {
 		ws ();
-		if (p >= t.size ()) return fail ("unexpected end");
+		if (p >= t.size ()) return fail (tr ("unexpected end"));
 		char c = t [p];
 		if (c == '{') {
 			j = Json::object ();
@@ -116,7 +117,7 @@ struct Parser {
 				std::string k;
 				if (!str (k)) return false;
 				ws ();
-				if (p >= t.size () || t [p] != ':') return fail ("expected ':'");
+				if (p >= t.size () || t [p] != ':') return fail (tr ("expected ':'"));
 				p ++;
 				Json v;
 				if (!value (v)) return false;
@@ -124,7 +125,7 @@ struct Parser {
 				ws ();
 				if (p < t.size () && t [p] == ',') { p ++; continue; }
 				if (p < t.size () && t [p] == '}') { p ++; return true; }
-				return fail ("expected ',' or '}'");
+				return fail (tr ("expected ',' or '}'"));
 			}
 		}
 		if (c == '[') {
@@ -138,7 +139,7 @@ struct Parser {
 				ws ();
 				if (p < t.size () && t [p] == ',') { p ++; continue; }
 				if (p < t.size () && t [p] == ']') { p ++; return true; }
-				return fail ("expected ',' or ']'");
+				return fail (tr ("expected ',' or ']'"));
 			}
 		}
 		if (c == '"') { j.type = Json::String; return str (j.s); }
@@ -152,7 +153,7 @@ struct Parser {
 			j = Json (v);
 			return true;
 		}
-		return fail (std::string ("unexpected character '") + c + "'");
+		return fail (std::string (tr ("unexpected character '")) + c + "'");
 	}
 };
 
@@ -162,7 +163,7 @@ bool jsonParse (const std::string &text, Json &out, std::string &err) {
 	Parser ps (text);
 	if (!ps.value (out)) { err = ps.err; return false; }
 	ps.ws ();
-	if (ps.p != text.size ()) { err = "line " + std::to_string (ps.line) + ": there is more after the end"; return false; }
+	if (ps.p != text.size ()) { err = tr ("line ") + std::to_string (ps.line) + tr (": there is more after the end"); return false; }
 	return true;
 }
 

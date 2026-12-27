@@ -38,8 +38,10 @@ else ()
 	set (ZLIB z)
 endif ()
 
+# The formats of the messages are translated: they are not literals
+add_compile_options (-Wno-format-security)
 add_executable (churrera81 WIN32 src/main.cpp src/files.cpp src/gfx.cpp src/gfxeditor.cpp
-	src/project.cpp src/json.cpp src/base64.cpp src/process.cpp src/unzip.cpp src/pages.cpp
+	src/project.cpp src/json.cpp src/base64.cpp src/process.cpp src/unzip.cpp src/pages.cpp src/screeneditor.cpp src/look.cpp src/i18n.cpp src/i18n_es.cpp
 	src/codeeditor.cpp src/scripteditor.cpp src/tileview.cpp)
 target_link_libraries (churrera81 PRIVATE fltk::images fltk::fltk ${ZLIB})
 if (MINGW)
@@ -49,6 +51,6 @@ else ()
 	target_link_options (churrera81 PRIVATE -static-libstdc++ -static-libgcc)
 endif ()
 
-add_executable (gfx_test EXCLUDE_FROM_ALL tests/gfx_test.cpp src/gfx.cpp src/files.cpp)
-add_executable (project_test EXCLUDE_FROM_ALL tests/project_test.cpp src/project.cpp src/json.cpp src/base64.cpp src/unzip.cpp src/files.cpp)
+add_executable (gfx_test EXCLUDE_FROM_ALL tests/gfx_test.cpp src/gfx.cpp src/files.cpp src/i18n.cpp src/i18n_es.cpp)
+add_executable (project_test EXCLUDE_FROM_ALL tests/project_test.cpp src/project.cpp src/json.cpp src/base64.cpp src/unzip.cpp src/files.cpp src/i18n.cpp src/i18n_es.cpp)
 target_link_libraries (project_test PRIVATE ${ZLIB})

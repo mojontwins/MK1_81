@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Churrera '81, and leaves it at the top of the repository
+# Builds Churrera '81, and leaves it at the top of the repository. Also env/bin/*/solve
 #
 #   app/build.sh [linux] [windows] [-- OPTIONS FOR CMAKE]
 #
@@ -23,11 +23,14 @@ for t in ${what:-linux}; do
 			T="$(mktemp -d)"
 			"$B/project_test" "$A/.." "$T"
 			rm -rf "$T"
-			strip -o "$A/../churrera81" "$B/churrera81";;
+			strip -o "$A/../churrera81" "$B/churrera81"
+			# The one that sees if a game can be won
+			gcc -O3 -w -s -static -o "$A/../env/bin/linux/solve" "$A/../tools/emu/solve.c" "$A/../tools/emu/z80.c";;
 		windows)
 			cmake -S "$A" -B "$B" -DCMAKE_TOOLCHAIN_FILE="$A/mingw.cmake" "$@"
 			cmake --build "$B" -j"$(nproc)" --target churrera81
-			x86_64-w64-mingw32-strip -o "$A/../churrera81.exe" "$B/churrera81.exe";;
+			x86_64-w64-mingw32-strip -o "$A/../churrera81.exe" "$B/churrera81.exe"
+			x86_64-w64-mingw32-gcc -O3 -w -s -static -o "$A/../env/bin/windows/solve.exe" "$A/../tools/emu/solve.c" "$A/../tools/emu/z80.c";;
 		*) echo "linux or windows"; exit 1;;
 	esac
 done

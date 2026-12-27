@@ -4,6 +4,7 @@
 #include "project.h"
 #include "base64.h"
 #include "files.h"
+#include "i18n.h"
 
 #include <algorithm>
 #include <cctype>
@@ -33,7 +34,7 @@ static std::vector<std::string> splitLines (const std::string &t) {
 
 bool Config::load (const std::string &f, std::string &err) {
 	std::string t;
-	if (!readFile (f, t)) { err = "can't open " + f; return false; }
+	if (!readFile (f, t)) { err = tr ("can't open ") + f; return false; }
 	file = f;
 	crlf = t.find ("\r\n") != std::string::npos;
 	lines = splitLines (t);
@@ -135,7 +136,7 @@ void Config::parse () {
 			it.optional = !it.hasValue || !it.on || canBeOff (it.name);
 			it.hint = hint;
 			hint.clear ();
-			if (pages.empty ()) pages.push_back ({"Settings", {}, ""});
+			if (pages.empty ()) pages.push_back ({"Configuration", {}, ""});
 			pages.back ().items.push_back ((int) items.size ());
 			items.push_back (it);
 		} else if (l.compare (0, 3, "// ") == 0 && !isRule (l, '=') && !isRule (l, '-')) {
@@ -208,15 +209,15 @@ static Json emptyRoom () {
 }
 
 static std::string error (const std::string &file, size_t line, const std::string &what) {
-	return file + ", line " + std::to_string (line + 1) + ": " + what;
+	return file + tr (", line ") + std::to_string (line + 1) + ": " + what;
 }
 
 // map/mapa.txt and enems/enems.txt, as utils/rooms81.c reads them
 bool Map::fromText (const Config &c, std::string &err) {
 	std::string mf = folder + "/map/mapa.txt", ef = folder + "/enems/enems.txt", t;
 	w = c.number ("MAP_W"); h = c.number ("MAP_H"); roomH = c.number ("ROOM_H");
-	if (w < 1 || h < 1 || roomH < 1) { err = "MAP_W, MAP_H or ROOM_H are missing in config.h"; return false; }
-	if (!readFile (mf, t)) { err = "can't open " + mf; return false; }
+	if (w < 1 || h < 1 || roomH < 1) { err = tr ("MAP_W, MAP_H or ROOM_H are missing in config.h"); return false; }
+	if (!readFile (mf, t)) { err = tr ("can't open ") + mf; return false; }
 
 	j = Json::object ();
 	Json rows = Json::array (), row = Json::array ();
@@ -226,15 +227,15 @@ bool Map::fromText (const Config &c, std::string &err) {
 		if (k == ' ' || k == '\t' || k == '|' || k == '-') continue;
 		k = (char) toupper ((unsigned char) k);
 		int v = k >= '0' && k <= '9' ? k - '0' : k >= 'A' && k <= 'V' ? k - 'A' + 10 : -1;
-		if (v < 0) { err = error (mf, l, std::string ("what is '") + k + "'?"); return false; }
+		if (v < 0) { err = error (mf, l, std::string (tr ("what is '")) + k + "'?"); return false; }
 		row.push (v);
 		if ((int) row.a.size () == w * ROOM_W) { rows.push (row); row.a.clear (); }
 	}
-	if ((int) rows.a.size () != h * roomH || !row.a.empty ()) { err = mf + " does not have the size in config.h"; return false; }
+	if ((int) rows.a.size () != h * roomH || !row.a.empty ()) { err = mf + tr (" does not have the size in config.h"); return false; }
 
 	Json rooms = Json::array ();
 	for (int i = 0; i < w * h; i ++) rooms.push (emptyRoom ());
-	if (!readFile (ef, t)) { err = "can't open " + ef; return false; }
+	if (!readFile (ef, t)) { err = tr ("can't open ") + ef; return false; }
 	L = splitLines (t);
 	int n = -1;
 	for (size_t l = 0; l < L.size (); l ++) {
@@ -251,7 +252,7 @@ bool Map::fromText (const Config &c, std::string &err) {
 			member (rooms.a [n], "enemies")->push (list ({v [0], v [1], v [2], v [3], v [4], speed, 0, 0}));
 		} else if (ok && n >= 0 && v.size () == 2 && (what == "object" || what == "key" || what == "refill"))
 			rooms.a [n].set ("hotspot", list ({v [0], v [1], what == "object" ? 1 : what == "key" ? 2 : 3}));
-		else { err = error (ef, l, "I don't understand it"); return false; }
+		else { err = error (ef, l, tr ("I don't understand it")); return false; }
 	}
 
 	auto size = [] (int a, int b) { Json o = Json::object (); o.set ("w", a); o.set ("h", b); return o; };
@@ -273,11 +274,11 @@ bool Map::fromText (const Config &c, std::string &err) {
 
 bool Map::check (std::string &err) {
 	const Json *m = j.get ("map"), *s = j.get ("screen"), *r = j.get ("screens");
-	if (!j.getInt ("aportador") || !m || !s || !r || !m->get ("rows")) { err = "it isn't a project of Aportador with its own map"; return false; }
+	if (!j.getInt ("aportador") || !m || !s || !r || !m->get ("rows")) { err = tr ("it isn't a project of Aportador with its own map"); return false; }
 	w = m->getInt ("w"); h = m->getInt ("h"); roomH = s->getInt ("h");
-	if (s->getInt ("w") != ROOM_W) { err = "the rooms have to be 8 tiles wide, and they are " + std::to_string (s->getInt ("w")); return false; }
-	if (roomH < 6 || roomH > 16) { err = "the rooms have to be 6 to 16 tiles high, and they are " + std::to_string (roomH); return false; }
-	if (w < 1 || h < 1 || w * h > 256) { err = "impossible size"; return false; }
+	if (s->getInt ("w") != ROOM_W) { err = tr ("the rooms have to be 8 tiles wide, and they are ") + std::to_string (s->getInt ("w")); return false; }
+	if (roomH < 6 || roomH > 16) { err = tr ("the rooms have to be 6 to 16 tiles high, and they are ") + std::to_string (roomH); return false; }
+	if (w < 1 || h < 1 || w * h > 256) { err = tr ("impossible size"); return false; }
 	return true;
 }
 
@@ -410,9 +411,9 @@ Memory memory (const std::string &folder, const Config &c) {
 	if (c.isOn ("ACTIVATE_SCRIPTING")) script = size (folder + "/script/script.spt.bin") + size (dev + "text.bin");
 	int buffer = 33 * c.number ("ROOM_H") * 4 + 1, system = 130 + 192;
 	m.parts = {
-		{"Engine and variables", all - tiles - sprites - rooms - screens - script, 0x4a6fa500}, {"Tiles", tiles, 0x8a5fb000}, {"Sprites", sprites, 0xb0598f00},
-		{"Rooms, enemies", rooms, 0xc9713c00}, {"Title and ending", screens, 0xc9a13c00}, {"Script", script, 0x5f9e6b00},
-		{"Room on screen", buffer, 0x77777700}, {"System and stack", system, 0xa0a0a000}};
+		{tr ("Engine and variables"), all - tiles - sprites - rooms - screens - script, 0x4a6fa500}, {tr ("Tiles"), tiles, 0x8a5fb000}, {tr ("Sprites"), sprites, 0xb0598f00},
+		{tr ("Rooms, enemies"), rooms, 0xc9713c00}, {tr ("Title and ending"), screens, 0xc9a13c00}, {tr ("Script"), script, 0x5f9e6b00},
+		{tr ("Room on screen"), buffer, 0x77777700}, {tr ("System and stack"), system, 0xa0a0a000}};
 	m.free = 16384 - system - buffer - all;
 	m.known = true;
 	return m;

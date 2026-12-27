@@ -31,6 +31,7 @@ for g in src games/*; do
 	done
 done
 
+tests/i18n.py
 tests/ene.py
 tests/grammar.py
 tests/test_core.py "$rom"

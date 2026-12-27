@@ -40,6 +40,31 @@ void invert (Cell &c);
 void shift (Cell &c, int dx, int dy);	// By characters. What goes out comes back
 Cell filled (int code);
 
+// Its mirror image, or -1 if there is none
+int mirrorChar (int code, bool vertical);
+// The code of a letter, a number or a sign (small letters too), or -1
+int charFromAscii (int c);
+
+// A full screen, 32x24 characters (gfx/title.txt, gfx/ending.txt; see
+// utils/scr81.c). When it is saved, the comments stay
+class ScreenFile {
+public:
+	static const int W = 32, H = 24;
+	std::array<uint8_t, W * H> cells;
+	ScreenFile () { cells.fill (0x80); }
+
+	bool load (const std::string &file, std::string &err);
+	bool save (std::string &err);
+	bool parse (const std::string &text, std::string &err);
+	const std::string &path () const { return file; }
+	std::string text () const;			// As it would be saved
+
+private:
+	std::string file;
+	std::vector<std::string> before, after;	// Lines without characters
+	bool crlf = false;
+};
+
 // A .txt with cells (gfx/tiles.txt, gfx/sprites.txt; see utils/ts81.c). When
 // it is saved, the comments and the layout stay
 class GfxFile {

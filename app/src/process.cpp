@@ -2,6 +2,7 @@
 // Copyleft 2026 The Mojon Twins
 
 #include "process.h"
+#include "i18n.h"
 
 #include <FL/Fl.H>
 #include <mutex>
@@ -29,7 +30,7 @@ static std::wstring W (const std::string &s) {
 // --- Child -----------------------------------------------------------------------
 
 bool Child::start (const std::string &exe, const std::vector<std::string> &args, const std::string &cwd, std::string &err) {
-	err = "can't run " + exe;
+	err = tr ("can't run ") + exe;
 #ifdef _WIN32
 	std::wstring cmd = L"\"" + W (exe) + L"\"";
 	for (auto &a : args) cmd += L" \"" + W (a) + L"\"";
@@ -110,7 +111,7 @@ Process::~Process () {
 
 bool Process::start (const std::vector<std::string> &argv, const std::string &cwd,
 		const std::vector<std::pair<std::string, std::string>> &env, std::string &err) {
-	if (running_) { err = "already running"; return false; }
+	if (running_) { err = tr ("already running"); return false; }
 	if (impl) {
 		if (impl->reader.joinable ()) impl->reader.join ();
 		delete impl;
@@ -120,7 +121,7 @@ bool Process::start (const std::vector<std::string> &argv, const std::string &cw
 #ifdef _WIN32
 	SECURITY_ATTRIBUTES sa = {sizeof sa, nullptr, TRUE};
 	HANDLE rd, wr;
-	if (!CreatePipe (&rd, &wr, &sa, 0)) { err = "can't make a pipe"; return false; }
+	if (!CreatePipe (&rd, &wr, &sa, 0)) { err = tr ("can't make a pipe"); return false; }
 	SetHandleInformation (rd, HANDLE_FLAG_INHERIT, 0);
 	for (auto &e : env) SetEnvironmentVariableW (W (e.first).c_str (), W (e.second).c_str ());
 	std::wstring cmd;
@@ -145,7 +146,7 @@ bool Process::start (const std::vector<std::string> &argv, const std::string &cw
 	BOOL ok = CreateProcessW (nullptr, &cmd [0], nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr,
 		W (cwd).c_str (), &si, &pi);
 	CloseHandle (wr);
-	if (!ok) { CloseHandle (rd); err = "can't run " + (argv.empty () ? "" : argv [0]); return false; }
+	if (!ok) { CloseHandle (rd); err = tr ("can't run ") + (argv.empty () ? "" : argv [0]); return false; }
 	AssignProcessToJobObject (impl->job, pi.hProcess);
 	ResumeThread (pi.hThread);
 	CloseHandle (pi.hThread);
@@ -171,9 +172,9 @@ bool Process::start (const std::vector<std::string> &argv, const std::string &cw
 	});
 #else
 	int p [2];
-	if (pipe (p)) { err = "can't make a pipe"; return false; }
+	if (pipe (p)) { err = tr ("can't make a pipe"); return false; }
 	pid_t pid = fork ();
-	if (pid < 0) { err = "can't fork"; return false; }
+	if (pid < 0) { err = tr ("can't fork"); return false; }
 	if (pid == 0) {
 		setpgid (0, 0);				// To stop it with all it runs
 		dup2 (p [1], 1);

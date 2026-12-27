@@ -3,6 +3,8 @@
 
 #include "pages.h"
 #include "files.h"
+#include "i18n.h"
+#include "look.h"
 
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
@@ -54,6 +56,8 @@ void SettingsPage::set (Config *c, int p, bool open) {
 	if (pos) scroll->scroll_to (0, pos);
 }
 
+SettingsPage::~SettingsPage () { Fl::remove_timeout (again, this); }
+
 void SettingsPage::again (void *p) { ((SettingsPage *) p)->fill (); }
 
 void SettingsPage::resize (int x, int y, int w, int h) {
@@ -77,7 +81,7 @@ void SettingsPage::fill () {
 	scroll->clear ();
 	scroll->begin ();
 	const Config::Page &pg = cfg->pages [page];
-	title->copy_label ((pg.section.empty () ? pg.title : pg.section + ": " + pg.title).c_str ());
+	title->copy_label ((pg.section.empty () ? tr (pg.title) : tr (pg.section) + ": " + tr (pg.title)).c_str ());
 	int x = scroll->x (), y = scroll->y () + 4, w = scroll->w () - 24;
 	auto text = [&] (const std::string &t, int tx, int tw, Fl_Color c) {
 		std::string s;
@@ -104,7 +108,7 @@ void SettingsPage::fill () {
 		bool on = !r->on || r->on->value ();
 		if (r->value) {
 			if (on) r->value->activate (); else r->value->deactivate ();
-			r->value->textcolor (r->number && !isNumber (r->value->value ()) ? FL_RED : FL_FOREGROUND_COLOR);
+			r->value->textcolor (r->number && !isNumber (r->value->value ()) ? errorColour () : FL_FOREGROUND_COLOR);
 			r->value->redraw ();
 			if (w == r->on && on) r->value->take_focus ();
 		}
@@ -115,7 +119,7 @@ void SettingsPage::fill () {
 	};
 	for (int k : cfg->pages [page].items) {
 		const auto &i = cfg->items [k];
-		if (!i.hint.empty ()) y += 6 + text (i.hint, x, w, fl_rgb_color (90, 90, 90));
+		if (!i.hint.empty ()) y += 6 + text (tr (i.hint), x, w, dimColour ());
 		bool size = mapOpen && (i.name == "MAP_W" || i.name == "MAP_H" || i.name == "ROOM_H");
 		Row *r = new Row (this, k, isNumber (i.value));
 		if (i.optional) {
@@ -138,8 +142,8 @@ void SettingsPage::fill () {
 			r->value->callback (changed, r);
 			if (!i.on || size) r->value->deactivate ();
 		}
-		std::string c = i.comment;
-		if (size) c += (c.empty () ? "" : ". ") + std::string ("Aportador is open: change it there, or close it first");
+		std::string c = tr (i.comment);
+		if (size) c += (c.empty () ? "" : ". ") + std::string (tr ("Aportador is open: change it there, or close it first"));
 		y += 4 + (c.empty () ? 24 : text (c, x + NAME + VALUE, w - NAME - VALUE, FL_FOREGROUND_COLOR));
 		(r->value ? (Fl_Widget *) r->value : r->on)->user_data (r, true);	// It goes with the widget
 		if (r->value && r->on) r->on->user_data (r);
@@ -187,11 +191,11 @@ struct BehavioursPage::View : public Fl_Widget {
 			fl_line_style (0);
 			fl_color (v ? FL_WHITE : FL_BLACK);
 			fl_font (FL_HELVETICA, 12);
-			std::string t = k->value < 0 ? std::to_string (v) : k->name;
+			std::string t = k->value < 0 ? std::to_string (v) : tr (k->name);
 			fl_draw (t.c_str (), px, py + 68, 68, 18, FL_ALIGN_CENTER);
-			fl_color (FL_BLACK);
+			fl_color (FL_FOREGROUND_COLOR);
 			fl_draw (std::to_string (n).c_str (), px, py + 86, 68, 14, FL_ALIGN_CENTER);
-			if (n == over) { fl_color (FL_BLACK); fl_rect (px - 3, py - 3, 74, 106); }
+			if (n == over) { fl_color (FL_FOREGROUND_COLOR); fl_rect (px - 3, py - 3, 74, 106); }
 		}
 	}
 	int handle (int e) override {
@@ -220,12 +224,12 @@ struct BehavioursPage::View : public Fl_Widget {
 };
 
 BehavioursPage::BehavioursPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H) {
-	heading (X + M, Y + 10, W - 2 * M, "Tile behaviours");
+	heading (X + M, Y + 10, W - 2 * M, tr ("Tile behaviours"));
 	Fl_Group *bar = new Fl_Group (X + M, Y + 46, W - 2 * M, 28);
 	for (int i = 0; i < 7; i ++) {
-		Fl_Button *b = kinds [i] = new Fl_Toggle_Button (X + M + i * 88, Y + 46, 84, 28, KINDS [i].name);
+		Fl_Button *b = kinds [i] = new Fl_Toggle_Button (X + M + i * 88, Y + 46, 84, 28, tr (KINDS [i].name));
 		b->type (FL_RADIO_BUTTON);
-		b->tooltip (KINDS [i].tip);
+		b->tooltip (tr (KINDS [i].tip));
 		b->selection_color (KINDS [i].colour);
 		b->clear_visible_focus ();
 		b->callback ([] (Fl_Widget *w, void *p) {
@@ -244,7 +248,7 @@ BehavioursPage::BehavioursPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W,
 	}, this);
 	bar->resizable (nullptr);
 	bar->end ();
-	Fl_Box *t = new Fl_Box (X + M, Y + 78, W - 2 * M, 22, "Choose one and click on the tiles. The right button takes the one of a tile. The box (14) and the lock (15) have to be solid.");
+	Fl_Box *t = new Fl_Box (X + M, Y + 78, W - 2 * M, 22, tr ("Choose one and click on the tiles. The right button takes the one of a tile. The box (14) and the lock (15) have to be solid."));
 	t->align (FL_ALIGN_INSIDE | FL_ALIGN_LEFT);
 	t->labelsize (13);
 	scroll = new Fl_Scroll (X + M, Y + 108, W - 2 * M, H - 108 - 8);
@@ -263,7 +267,7 @@ void BehavioursPage::choose (int v) {
 	for (int i = 0; i < 6; i ++) if (KINDS [i].value == v) k = i;
 	kinds [k]->setonly ();
 	if (k == 6) other->value (std::to_string (v).c_str ());
-	for (int i = 0; i < 7; i ++) kinds [i]->labelcolor (i == k && i ? FL_WHITE : FL_BLACK);
+	for (int i = 0; i < 7; i ++) kinds [i]->labelcolor (i == k ? (i ? FL_WHITE : FL_BLACK) : FL_FOREGROUND_COLOR);
 	redraw ();
 }
 
@@ -356,11 +360,11 @@ struct MapPage::View : public Fl_Widget {
 };
 
 MapPage::MapPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H) {
-	heading (X + M, Y + 10, W - 2 * M, "Map and enemies");
+	heading (X + M, Y + 10, W - 2 * M, tr ("Map and enemies"));
 	Fl_Group *bar = new Fl_Group (X + M, Y + 44, W - 2 * M, 28);
 	static const char *names [] = {"Edit the map", "Enemies and objects"};
 	for (int i = 0; i < 2; i ++) {
-		edit [i] = new Fl_Button (X + M + i * 160, Y + 44, 154, 28, names [i]);
+		edit [i] = new Fl_Button (X + M + i * 160, Y + 44, 154, 28, tr (names [i]));
 		edit [i]->clear_visible_focus ();
 		edit [i]->callback ([] (Fl_Widget *w, void *p) { MapPage *m = (MapPage *) p; m->onEdit (w == m->edit [1]); }, this);
 	}
@@ -380,11 +384,11 @@ void MapPage::set (const Map *m, const Config *c, const std::vector<Cell> &tiles
 	view->cfg = c;
 	view->tiles = tiles;
 	view->error = error;
-	std::string t = open ? "It is open in Aportador. What you save there is seen here" : "";
+	std::string t = open ? tr ("It is open in Aportador. What you save there is seen here") : "";
 	if (!open && error.empty ()) {
 		int e = 0, h = 0;
 		for (int i = 0; i < m->w * m->h; i ++) { e += (int) m->enemies (i).size (); h += m->hotspot (i).type != 0; }
-		t = std::to_string (m->w) + " x " + std::to_string (m->h) + " rooms, " + std::to_string (m->roomH) + " tiles high. Enemies and platforms: " + std::to_string (e) + ". Objects, keys and refills: " + std::to_string (h) + ". P is the player";
+		t = std::to_string (m->w) + " x " + std::to_string (m->h) + tr (" rooms, ") + std::to_string (m->roomH) + tr (" tiles high. Enemies and platforms: ") + std::to_string (e) + tr (". Objects, keys and refills: ") + std::to_string (h) + tr (". P is the player");
 	}
 	text->copy_label (t.c_str ());
 	for (auto b : edit) if (open || !error.empty ()) b->deactivate (); else b->activate ();
@@ -396,7 +400,7 @@ void MapPage::set (const Map *m, const Config *c, const std::vector<Cell> &tiles
 void MemoryBar::draw () {
 	int H = legend ? 26 : h (), W = w () - 2;
 	fl_rectf (x (), y (), w (), h (), FL_BACKGROUND_COLOR);
-	fl_rectf (x (), y (), w (), H, FL_WHITE);
+	fl_rectf (x (), y (), w (), H, FL_BACKGROUND2_COLOR);
 	fl_font (FL_HELVETICA, legend ? 13 : 12);
 	int used = 0, total = std::max (16384, 16384 - memory.free);
 	if (memory.known) for (auto &p : memory.parts) {
@@ -404,13 +408,13 @@ void MemoryBar::draw () {
 		fl_rectf (x () + 1 + a, y () + 1, b - a, H - 2, p.colour);
 		used += p.size;
 	}
-	std::string f = !memory.known ? "Not built yet" : memory.free < 0 ? std::to_string (-memory.free) + " bytes too many" : std::to_string (memory.free) + " bytes free";
-	fl_color (memory.known && memory.free < 0 ? fl_rgb_color (200, 0, 0) : fl_rgb_color (90, 90, 90));
+	std::string f = !memory.known ? tr ("Not built yet") : memory.free < 0 ? std::to_string (-memory.free) + tr (" bytes too many") : std::to_string (memory.free) + tr (" bytes free");
+	fl_color (memory.known && memory.free < 0 ? fl_rgb_color (200, 0, 0) : dimColour ());
 	fl_rect (x (), y (), w (), H);
 	// In the free part, if there is room for it, and in any case readable
 	int tw = (int) fl_width (f.c_str ()) + 10, tx = x () + w () - tw - 1;
-	if (memory.known) fl_rectf (tx, y () + 1, tw, H - 2, memory.free < 0 ? fl_rgb_color (200, 0, 0) : FL_WHITE);
-	fl_color (memory.known && memory.free < 0 ? FL_WHITE : FL_BLACK);
+	if (memory.known) fl_rectf (tx, y () + 1, tw, H - 2, memory.free < 0 ? fl_rgb_color (200, 0, 0) : FL_BACKGROUND2_COLOR);
+	fl_color (memory.known && memory.free < 0 ? FL_WHITE : FL_FOREGROUND_COLOR);
 	fl_draw (f.c_str (), tx, y (), tw, H, FL_ALIGN_CENTER);
 	if (!legend || !memory.known) return;
 	int col = w () / 4;
@@ -418,7 +422,7 @@ void MemoryBar::draw () {
 		auto &p = memory.parts [i];
 		int px = x () + (int) i % 4 * col, py = y () + 34 + (int) i / 4 * 22;
 		fl_rectf (px, py + 3, 12, 12, p.colour);
-		fl_color (FL_BLACK);
+		fl_color (FL_FOREGROUND_COLOR);
 		fl_draw ((p.name + ": " + std::to_string (p.size)).c_str (), px + 18, py, col - 18, 18, FL_ALIGN_LEFT);
 	}
 }
@@ -459,14 +463,15 @@ struct BuildPage::Log : public Code<Fl_Text_Display> {
 };
 
 BuildPage::BuildPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H) {
-	heading (X + M, Y + 10, W - 2 * M, "Build and memory");
+	heading (X + M, Y + 10, W - 2 * M, tr ("Build and memory"));
 	Fl_Group *g = new Fl_Group (X + M, Y + 44, W - 2 * M, 28);
-	static const char *names [] = {"Build", "Build and run", "Run", "Stop"};
-	for (int i = 0; i < 4; i ++) {
-		buttons [i] = new Fl_Button (X + M + i * 124, Y + 44, 118, 28, names [i]);
+	static const char *names [] = {"Build", "Build and run", "Run", "Can it be won?", "Stop"};
+	for (int i = 0; i < 5; i ++) {
+		buttons [i] = new Fl_Button (X + M + i * 148, Y + 44, 142, 28, tr (names [i]));
 		buttons [i]->clear_visible_focus ();
-		buttons [i]->callback ([] (Fl_Widget *w, void *p) { BuildPage *b = (BuildPage *) p; for (int i = 0; i < 4; i ++) if (w == b->buttons [i]) b->onButton (i); }, this);
+		buttons [i]->callback ([] (Fl_Widget *w, void *p) { BuildPage *b = (BuildPage *) p; for (int i = 0; i < 5; i ++) if (w == b->buttons [i]) b->onButton (i); }, this);
 	}
+	buttons [WIN]->tooltip (tr ("It plays the game on its own, looking for a way to win without losing a life"));
 	g->resizable (nullptr);
 	g->end ();
 	bar = new MemoryBar (X + M, Y + 84, W - 2 * M, 80);
@@ -474,8 +479,8 @@ BuildPage::BuildPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H) {
 	out = new Log (X + M, Y + 172, W - 2 * M, H - 172 - 8);
 	out->buffer (new Fl_Text_Buffer);
 	out->page = this;
-	out->textfont (FL_COURIER);
-	out->textsize (13);
+	out->textfont (codeFont.regular);
+	out->textsize (std::max (6, codeFont.size - 1));
 	out->cursor_style (Fl_Text_Display::SIMPLE_CURSOR);
 	end ();
 	resizable (out);
@@ -498,109 +503,5 @@ std::string BuildPage::text () const {
 }
 
 void BuildPage::busy (bool b) {
-	for (int i = 0; i < 4; i ++) if (b == (i == STOP)) buttons [i]->activate (); else buttons [i]->deactivate ();
-}
-
-// --- Text ------------------------------------------------------------------------
-
-TextPage::TextPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H) {
-	title = heading (X + M, Y + 10, W - 2 * M);
-	editor = new Code<Fl_Text_Editor> (X + M, Y + 44, W - 2 * M, H - 44 - 8);
-	editor->textfont (FL_COURIER);
-	editor->textsize (14);
-	editor->linenumber_width (46);
-	editor->linenumber_size (12);
-	editor->linenumber_fgcolor (fl_rgb_color (130, 130, 130));
-	end ();
-	resizable (editor);
-}
-
-TextPage::~TextPage () { editor->buffer (nullptr); }
-
-void TextPage::closeAll () {
-	now = nullptr;
-	editor->buffer (nullptr);
-	docs.clear ();
-}
-
-static std::string withoutCr (const std::string &t) {
-	std::string o;
-	for (char c : t) if (c != '\r') o += c;
-	return o;
-}
-
-void TextPage::modified (int, int ins, int del, int, const char *, void *p) {
-	Doc *d = (Doc *) p;
-	if ((ins || del) && d->page->onChange) d->page->onChange ();
-}
-
-static void setText (Fl_Text_Buffer &b, const std::string &t) {
-	b.canUndo (0);				// Undo does not go before this
-	b.text (t.c_str ());
-	b.canUndo (1);
-}
-
-bool TextPage::open (const std::string &file, std::string &err) {
-	Doc *d = nullptr;
-	for (auto &q : docs) if (q->file == file) d = q.get ();
-	if (!d) {
-		std::string t;
-		if (!readFile (file, t)) { err = "can't open " + file; return false; }
-		docs.emplace_back (new Doc);
-		d = docs.back ().get ();
-		d->file = file;
-		d->page = this;
-		d->crlf = t.find ("\r\n") != std::string::npos;
-		d->saved = withoutCr (t);
-		d->buffer.tab_distance (4);
-		setText (d->buffer, d->saved);
-		d->buffer.add_modify_callback (modified, d);
-	}
-	if (now != d) {
-		if (now) { now->cursor = editor->insert_position (); now->top = editor->scroll_row (); }
-		now = d;
-		editor->buffer (&d->buffer);
-		editor->insert_position (d->cursor);
-		editor->scroll (d->top, 0);
-	}
-	title->copy_label (file.substr (file.rfind ('/') + 1).c_str ());
-	return true;
-}
-
-static std::string textOf (const Fl_Text_Buffer &b) {
-	char *p = b.text ();
-	std::string s = p;
-	free (p);
-	return s;
-}
-
-bool TextPage::dirty () const {
-	for (auto &d : docs) if (textOf (d->buffer) != d->saved) return true;
-	return false;
-}
-
-bool TextPage::conflict () const {
-	std::string t;
-	for (auto &d : docs) if (textOf (d->buffer) != d->saved && readFile (d->file, t) && withoutCr (t) != d->saved) return true;
-	return false;
-}
-
-bool TextPage::save (std::string &err) {
-	for (auto &d : docs) {
-		std::string t = textOf (d->buffer), o;
-		if (t == d->saved) continue;
-		for (char c : t) { if (c == '\n' && d->crlf) o += '\r'; o += c; }
-		if (!writeFile (d->file, o, err)) { err = d->file + ": " + err; return false; }
-		d->saved = t;
-	}
-	return true;
-}
-
-void TextPage::checkOutside () {
-	for (auto &d : docs) {
-		std::string t;
-		if (textOf (d->buffer) != d->saved || !readFile (d->file, t) || (t = withoutCr (t)) == d->saved) continue;
-		d->saved = t;
-		setText (d->buffer, t);
-	}
+	for (int i = 0; i < 5; i ++) if (b == (i == STOP)) buttons [i]->activate (); else buttons [i]->deactivate ();
 }

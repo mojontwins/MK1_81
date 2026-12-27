@@ -2215,7 +2215,7 @@ static void tick (void *gen) {
 		int ln = ed->curLine () + 1;
 		s = tr ("Line ") + std::to_string (ln) + tr (", column ") + std::to_string (col + 1);
 		for (auto &er : buildErrors) if (er.file == d->rel && er.line == ln) { s += "   " + er.msg; break; }
-		if (d->readOnly) s += d->rel == configRel ? tr ("   (read only: it is changed in the settings)") : tr ("   (read only: the build makes it)");
+		if (d->readOnly) s += d->rel == configRel ? tr ("   (read only: it is changed in the configuration)") : tr ("   (read only: the build makes it)");
 		else {
 			auto ait = actives.find (d->rel);
 			if (ait != actives.end () && ln - 1 < (int) ait->second.size () && !ait->second [ln - 1]) s += tr ("   (left out by the configuration)");

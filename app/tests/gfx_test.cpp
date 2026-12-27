@@ -97,6 +97,21 @@ int main (int argc, char **argv) {
 	CHECK (!g.parse ("00000040\n", err));
 	CHECK (!g.parse ("0000004\n", err));
 	CHECK (g.parse ("", err) && g.cells.empty ());
+
+	// Full screens
+	ScreenFile f, q;
+	std::string t = "; Hello\r\n";
+	for (int i = 0; i < 24; i ++) { for (int j = 0; j < 32; j ++) t += i == 5 && j == 3 ? "A6" : "80"; t += "\r\n"; }
+	CHECK (f.parse (t, err) && f.text () == t && f.cells [5 * 32 + 3] == 0xA6);
+	CHECK (q.parse (f.text (), err) && q.cells == f.cells);
+	CHECK (!q.parse (t + "80", err) && !q.parse ("zz", err) && !q.parse (t.substr (0, 300), err));
+	CHECK (charFromAscii ('a') == 0x26 && charFromAscii ('Z') == 0x3F && charFromAscii ('9') == 0x25 && charFromAscii (' ') == 0);
+	CHECK (charFromAscii ('"') == 0x0B && charFromAscii ('$') == 0x0D && charFromAscii ('(') == 0x10 && charFromAscii ('.') == 0x1B && charFromAscii ('-') == 0x16);
+	CHECK (charFromAscii ('#') < 0 && charFromAscii ('!') < 0 && charFromAscii (1) < 0);
+	for (int c = 0; c < 256; c ++) for (int v = 0; v < 2; v ++) {
+		int m = mirrorChar (c, v);
+		CHECK (m < 0 || mirrorChar (m, v) == c || c == 0x88 || c == 0x08);
+	}
 	printf (failed ? "%d FAILED\n" : "gfx: all right\n", failed);
 	return failed > 0;
 }

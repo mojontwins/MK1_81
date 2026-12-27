@@ -6,6 +6,9 @@
  *   gcc -O3 -w -o solve solve.c z80.c
  *   ./solve zx81.rom ../../games/NAME [KEYS KEYS...] [hurt=N] [out=FILE]
  *
+ * With - instead of the ROM there is no display: the game is started by hand, and the way
+ * it finds is not played again as in a ZX81. Churrera '81 does this.
+ *
  * Build the game first. It runs the compiled program, so it works with any option and with
  * your custom code. KEYS is what may be pressed, - is nothing. The default is to walk and
  * jump: - O P M OM PM. hurt lets it lose N lives between one event and the next.
@@ -57,13 +60,13 @@ static void wrote(uint16_t a, uint8_t v) {
 	slot[a] = n_adr;
 }
 
-static int A_begin, A_end, A_wait, A_isrc, A_ending, A_over, A_updn, A_player, A_pant, A_flags, A_map, A_enems, A_main, A_flag;
+static int A_begin, A_end, A_wait, A_isrc, A_ending, A_over, A_updn, A_player, A_pant, A_flags, A_map, A_enems, A_main, A_init, A_flag;
 static int rooms, tiles, nact, n_flags;
 static const char *act[64];
 static const struct { const char *n; int *a; } sym[] = {
 	{"_UPD_BEGIN", &A_begin}, {"_UPD_END", &A_end}, {"UPD_WAIT", &A_wait}, {"_ISRC", &A_isrc}, {"_UPD_N", &A_updn}, {"_PLAYER", &A_player},
 	{"_N_PANT", &A_pant}, {"_ROOM_FLAGS", &A_flags}, {"_MAP_BUFF", &A_map},
-	{"_ENEMS", &A_enems}, {"_GAME_ENDING", &A_ending}, {"_GAME_OVER", &A_over}, {"_MAIN", &A_main},
+	{"_ENEMS", &A_enems}, {"_GAME_ENDING", &A_ending}, {"_GAME_OVER", &A_over}, {"_MAIN", &A_main}, {"_ZX81_INIT", &A_init},
 	{"_FLAGS", &A_flag}};               /* The last one is only there with a script */
 #define N_SYM (int) (sizeof sym / sizeof *sym)
 #define HOLD 2                  /* Steps each key is held */
@@ -103,13 +106,19 @@ static int main_update(void) { return (mem[z.sp] | mem[(uint16_t)(z.sp + 1)] << 
 
 /* As in a ZX81, with its display */
 static uint64_t hs;
+static int no_rom;
 static void boot(const char *rom, const char *game) {
 	static const uint8_t b1[9] = {0xff, 0x80, 0xfc, 0x7f, 0, 0x80, 0, 0xfe, 0xff}, b2[4] = {0x76, 0x06, 0, 0x3e};
 	char fn[600];
 	memset(mem, 0, sizeof mem);
-	FILE *f = fopen(rom, "rb");
-	if (!f || fread(mem, 1, 8192, f) != 8192) die("can't read the ROM ", rom);
-	fclose(f);
+	FILE *f;
+	no_rom = !strcmp(rom, "-");
+	if (no_rom) memset(mem, 0xc9, 8192);    /* All of it, RET */
+	else {
+		f = fopen(rom, "rb");
+		if (!f || fread(mem, 1, 8192, f) != 8192) die("can't read the ROM ", rom);
+		fclose(f);
+	}
 	memcpy(mem + 8192, mem, 8192);
 	memcpy(mem + 0x4000, b1, 9);
 	memcpy(mem + 0x7ffc, b2, 4);
@@ -121,6 +130,7 @@ static void boot(const char *rom, const char *game) {
 	z80_reset(&z); z.mem = mem; z.in = in_; z.out = out_; z.rom_protect = 1;
 	z.a = 0x0b; z.c = 0xff; z.d = 0x43; z.e = 0x99; z.h = 0xc3; z.l = 0x99; z.a_ = 0xe2; z.f_ = 0xa1; z.b_ = 0x81; z.c_ = 2; z.e_ = 0x2b;
 	z.i = 0x1e; z.im = 1; z.r = 0xca; z.ix = 0x281; z.iy = 0x4000; z.sp = 0x7ffc; z.pc = 0x207;
+	if (no_rom) z.pc = 16514;
 	hs = 207; nmi = vs = 0; T = vstart = frames = 0;
 }
 static void tick(void) {
@@ -132,6 +142,19 @@ static void tick(void) {
 }
 /* Up to the first step, pressing M in the title */
 static void start_game(void) {
+	if (no_rom) {
+		for (long i = 0; z.pc != A_begin || !main_update(); i++) {
+			if (i > 20000000) die("the game does not start with M", "");
+			z.halted = 0;
+			if (z.pc == A_wait) mem[A_isrc] = 3;
+			else if (z.pc == A_begin) { mem[A_updn] = 0; z.pc = A_end; continue; }
+			else if (z.pc == A_init) z.pc = 0;      /* It turns the display on. Here, a RET */
+			setkeys(i / 50000 & 1 ? "M" : "");
+			if ((i & 255) == 255) mem[A_isrc]++;
+			z80_step(&z);
+		}
+		return;
+	}
 	while (z.halted || z.pc != A_begin || !main_update()) {
 		if (frames > 900) die("the game does not start with M", "");
 		setkeys((frames >= 120 && frames <= 126) || (frames > 200 && frames & 8) ? "M" : "");
@@ -167,15 +190,22 @@ static State *st;
 static uint32_t n_st, max_st;
 static uint64_t *hash;
 static uint32_t hmask;
-static uint8_t *pool;
-static size_t used, size;
+#define PIECE ((size_t) 64 << 20)
+static uint8_t *pool[64];       /* The states, in pieces: up to 4 GB */
+static int piece;
+static size_t used;
 
-static void save(State *s) {
-	if (used + n_adr > size) { fprintf(stderr, "solve: no memory left\n"); exit(3); }
+static int save(State *s) {
+	if (used + n_adr > PIECE) {
+		if (piece == 63 || (!pool[piece + 1] && !(pool[piece + 1] = malloc(PIECE)))) return 0;
+		piece++;
+		used = 0;
+	}
 	s->n = n_adr;
-	s->v = pool + used;
+	s->v = pool[piece] + used;
 	used += n_adr;
 	for (int i = 0; i < n_adr; i++) s->v[i] = mem[adr[i]];
+	return 1;
 }
 static void load(const State *s) {
 	int i = 0;
@@ -222,7 +252,7 @@ int main(int c, char **v) {
 	static const char *normal[] = {"", "O", "P", "M", "OM", "PM"};
 	const char *out = 0;
 	int hurt = 0;
-	if (c < 3) return fprintf(stderr, "solve ZX81.ROM GAME_FOLDER [KEYS KEYS...] [hurt=N] [out=FILE]\n"), 1;
+	if (c < 3) return fprintf(stderr, "solve ZX81.ROM|- GAME_FOLDER [KEYS KEYS...] [hurt=N] [out=FILE]\n"), 1;
 	for (int i = 3; i < c; i++) {
 		if (!strncmp(v[i], "hurt=", 5)) hurt = atoi(v[i] + 5);
 		else if (!strncmp(v[i], "out=", 4)) out = v[i] + 4;
@@ -240,16 +270,15 @@ int main(int c, char **v) {
 	st = malloc(sizeof *st * (max_st + 1));
 	hmask = (1 << 23) - 1;
 	hash = malloc(8 * (size_t)(hmask + 1));
-	size = (size_t)4000 << 20;
-	pool = malloc(size);
+	pool[0] = malloc(PIECE);
 	uint8_t *start = malloc(16384);
-	if (!st || !hash || !pool || !start) die("no memory", "");
+	if (!st || !hash || !pool[0] || !start) die("no memory", "");
 	int start_n = 0, legs = 0, total = 0, won = 0;
 	uint8_t *route = 0;
 
 	while (!won) {
 		memset(hash, 0, 8 * (size_t)(hmask + 1));
-		used = 0; n_st = 1;
+		used = 0; piece = 0; n_st = 1;
 		State s0 = {0, start_n, 0, start};
 		load(&s0);
 		save(&st[0]);
@@ -264,10 +293,10 @@ int main(int c, char **v) {
 			if (r == 1 && mem[A_player + 14] + hurt < life) continue;
 			if (r == 1 && seen(alike())) continue;
 			st[n_st].from = q; st[n_st].a = a;
-			save(&st[n_st]);
+			if (!save(&st[n_st])) { full = 1; break; }
 			if (r == 2) won = 1;
 			if (r == 2 || progress() > before) found = n_st;
-			if (++n_st == max_st || used + 20000 > size) { full = 1; break; }
+			if (++n_st == max_st) { full = 1; break; }
 		}
 		if (!found) {
 			printf("NOT SOLVED%s. After %d events. Rooms within reach:", full ? ", too many states" : "", legs);
@@ -293,6 +322,8 @@ int main(int c, char **v) {
 		fflush(stdout);
 	}
 
+	if (no_rom) printf("Won in %d steps\n", total * HOLD);
+	else {
 	/* Now the real thing */
 	boot(v[1], v[2]);
 	start_game();
@@ -306,6 +337,7 @@ int main(int c, char **v) {
 		if (z.pc == A_over || n > total * HOLD + 100) { printf("FAILED: it does not win when it is played with the display on\n"); return 5; }
 	}
 	printf("Won in %d steps, %d seconds. The same keys win in the emulator\n", n, (int)((frames - f0) / 50));
+	}
 	if (out) {
 		FILE *f = fopen(out, "w");
 		if (!f) die("can't write ", out);

@@ -14,9 +14,7 @@
 #include <FL/Fl_Int_Input.H>
 #include <FL/Fl_Scroll.H>
 #include <FL/Fl_Text_Display.H>
-#include <FL/Fl_Text_Editor.H>
 #include <functional>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -36,6 +34,8 @@ private:
 	Fl_Scroll *scroll;
 	void fill ();
 	static void again (void *p);
+public:
+	~SettingsPage ();
 };
 
 // What the tiles do
@@ -86,39 +86,12 @@ public:
 	std::string text () const;
 	void busy (bool b);
 	MemoryBar *bar;
-	enum What { BUILD, BUILD_RUN, RUN, STOP };
+	enum What { BUILD, BUILD_RUN, RUN, WIN, STOP };
 	std::function<void (int)> onButton;
 	// A line of the text: does it say where something is? With go, there we go
 	std::function<bool (const std::string &line, bool go)> onLine;
 	struct Log;
 private:
-	Fl_Button *buttons [4];
+	Fl_Button *buttons [5];
 	Log *out;
-};
-
-// The text files: for now, the screens
-class TextPage : public Fl_Group {
-public:
-	TextPage (int x, int y, int w, int h);
-	~TextPage ();
-	void closeAll ();
-	bool open (const std::string &file, std::string &err);
-	bool dirty () const;
-	bool conflict () const;
-	bool save (std::string &err);		// All of them
-	void checkOutside ();
-	std::function<void ()> onChange;
-private:
-	struct Doc {
-		std::string file, saved;
-		bool crlf = false;
-		Fl_Text_Buffer buffer;
-		int top = 1, cursor = 0;
-		TextPage *page;
-	};
-	std::vector<std::unique_ptr<Doc>> docs;
-	Doc *now = nullptr;
-	Fl_Box *title;
-	Code<Fl_Text_Editor> *editor;
-	static void modified (int, int ins, int del, int, const char *, void *p);
 };

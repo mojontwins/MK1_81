@@ -3,6 +3,8 @@
 
 #include "gfxeditor.h"
 #include "files.h"
+#include "i18n.h"
+#include "look.h"
 
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
@@ -127,12 +129,12 @@ void GfxEditor::Impl::readConfig () {
 std::string GfxEditor::Impl::label (int sheet, int n) const {
 	if (sheet == TILES) {
 		switch (n) {
-			case 0: return "back";
-			case 14: return on ("PLAYER_PUSH_BOXES") ? "box" : "";
-			case 15: return on ("DEACTIVATE_KEYS") ? "" : "lock";
-			case 16: return "refill";
-			case 17: return on ("DEACTIVATE_OBJECTS") ? "" : "object";
-			case 18: return on ("DEACTIVATE_KEYS") ? "" : "key";
+			case 0: return tr ("back");
+			case 14: return on ("PLAYER_PUSH_BOXES") ? tr ("box") : "";
+			case 15: return on ("DEACTIVATE_KEYS") ? "" : tr ("lock");
+			case 16: return tr ("refill");
+			case 17: return on ("DEACTIVATE_OBJECTS") ? "" : tr ("object");
+			case 18: return on ("DEACTIVATE_KEYS") ? "" : tr ("key");
 		}
 		return "";
 	}
@@ -140,14 +142,14 @@ std::string GfxEditor::Impl::label (int sheet, int n) const {
 	static const char *side [] = {"right 1", "right 2", "right 3", "air right", "left 1", "left 2", "left 3", "air left"};
 	static const char *top [] = {"right 1", "right 2", "left 1", "left 2", "up 1", "up 2", "down 1", "down 2"};
 	if (n < 8) {
-		if (!on ("PLAYER_MOGGY_STYLE")) return side [n];
-		return n > 3 && on ("FAKE_SIDE_VIEW") ? "" : top [n];
+		if (!on ("PLAYER_MOGGY_STYLE")) return tr (side [n]);
+		return n > 3 && on ("FAKE_SIDE_VIEW") ? "" : tr (top [n]);
 	}
-	if (n < 14) return "enemy " + std::to_string (n / 2 - 3);
-	if (n < 16) return "platform";
+	if (n < 14) return tr ("enemy ") + std::to_string (n / 2 - 3);
+	if (n < 16) return tr ("platform");
 	int dead = on ("ENABLE_CUSTOM_ENEMS") ? 22 : on ("ENABLE_FANTIES") ? 18 : 16;
-	if (n == dead) return "killed";
-	if (n < dead) return n < 18 && on ("ENABLE_FANTIES") ? "fanty" : "enemy " + std::to_string (n / 2 - 3);
+	if (n == dead) return tr ("killed");
+	if (n < dead) return n < 18 && on ("ENABLE_FANTIES") ? tr ("fanty") : tr ("enemy ") + std::to_string (n / 2 - 3);
 	return "";
 }
 
@@ -161,7 +163,7 @@ std::vector<int> GfxEditor::Impl::frames (int n) const {
 	if (n < 8 && !on ("PLAYER_MOGGY_STYLE")) {
 		if ((n & 3) == 3) return {n};
 		f = {n & 4, (n & 4) + 1, (n & 4) + 2, (n & 4) + 1};
-	} else if (label (which, n) == "killed") return {n};
+	} else if (label (which, n) == tr ("killed")) return {n};
 	else f = {n & ~1, n | 1};
 	for (int i : f) if (i >= (int) docs [which].file.cells.size ()) return {n};
 	return f;
@@ -341,7 +343,7 @@ public:
 		switch (e) {
 			case FL_ENTER: return 1;
 			case FL_LEAVE: d->status (""); return 1;
-			case FL_MOVE: d->status (n < 0 ? "" : "Character " + hex (n)); return 1;
+			case FL_MOVE: d->status (n < 0 ? "" : tr ("Character ") + hex (n)); return 1;
 			case FL_PUSH:
 			case FL_DRAG:
 				if (n >= 0) { d->code = n; d->ed->tool (GfxEditor::CHARACTERS); }
@@ -361,12 +363,12 @@ void Canvas::tell () {
 	const Cell *c = d->cell ();
 	if (!c || hx < 0 || hy < 0 || hx > 7 || hy > 7) { d->status (""); return; }
 	int i = (hy >> 1) * 4 + (hx >> 1), code = (*c) [i], r = result (*c, hx, hy, FL_LEFT_MOUSE), a [4], b [4];
-	std::string s = "Character " + std::to_string (hx >> 1) + ", " + std::to_string (hy >> 1) + ": " + hex (code);
-	if (r != code) s += ". A click makes it " + hex (r);
+	std::string s = tr ("Character ") + std::to_string (hx >> 1) + ", " + std::to_string (hy >> 1) + ": " + hex (code);
+	if (r != code) s += tr (". A click makes it ") + hex (r);
 	if (d->tool == GfxEditor::PAINT && r != code) {
 		int other = 2 - (hy & 1) * 2;
-		if (!charToDots (code, a)) s += ", and the letter goes";
-		else if (charToDots (r, b) && (a [other] != b [other] || a [other + 1] != b [other + 1])) s += ": with grey, the other half has to be of one colour";
+		if (!charToDots (code, a)) s += tr (", and the letter goes");
+		else if (charToDots (r, b) && (a [other] != b [other] || a [other + 1] != b [other + 1])) s += tr (": with grey, the other half has to be of one colour");
 	}
 	d->status (s);
 }
@@ -468,7 +470,7 @@ void GfxEditor::Impl::refresh () {
 	int rows = (n + SHEET_COLS - 1) / SHEET_COLS;
 	sheetView->size (SHEET_COLS * SHEET_W, std::max (1, rows * SHEET_H));
 	std::string l = label (which, dc.sel);
-	name->copy_label (n ? ((which == TILES ? "Tile " : "Sprite cell ") + std::to_string (dc.sel) + (l.empty () ? "" : ": " + l)).c_str () : "");
+	name->copy_label (n ? ((which == TILES ? tr ("Tile ") : tr ("Sprite cell ")) + std::to_string (dc.sel) + (l.empty () ? "" : ": " + l)).c_str () : "");
 	canvas->tell ();
 	ed->redraw ();
 	if (ed->onChange) ed->onChange ();
@@ -494,17 +496,18 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	Fl_Group *l = new Fl_Group (X, Y, left + M, H);
 	static const char *names [] = {"&Tiles", "&Sprites"};
 	for (int i = 0; i < 2; i ++) {
-		Fl_Button *b = d->tabs [i] = new Fl_Toggle_Button (X + M + i * 100, Y + M, 98, 26, names [i]);
+		Fl_Button *b = d->tabs [i] = new Fl_Toggle_Button (X + M + i * 100, Y + M, 98, 26, tr (names [i]));
+		if (darkTheme ()) b->selection_color (FL_SELECTION_COLOR);
 		b->callback ([] (Fl_Widget *w, void *p) { Impl *d = impl (w, p); d->ed->sheet (w == d->tabs [1]); }, d);
 		b->clear_visible_focus ();
 	}
 	Fl_Button *b;
 	b = new Fl_Button (X + M + 210, Y + M, 30, 26, "@+");
-	b->tooltip ("Add a new one, at the end");
+	b->tooltip (tr ("Add a new one, at the end"));
 	b->callback ([] (Fl_Widget *w, void *p) { impl (w, p)->ed->addCell (); }, d);
 	b->clear_visible_focus ();
 	b = new Fl_Button (X + M + 244, Y + M, 30, 26, "@line");
-	b->tooltip ("Remove the last one");
+	b->tooltip (tr ("Remove the last one"));
 	b->callback ([] (Fl_Widget *w, void *p) { impl (w, p)->ed->removeLast (); }, d);
 	b->clear_visible_focus ();
 	d->scroll = new Fl_Scroll (X + M, Y + 46, left - M + 8, H - 46 - M);
@@ -522,8 +525,9 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	static const char *toolNames [] = {"&Characters", "&Paint"};
 	static const char *toolTips [] = {"Left button: puts the character chosen in the palette\nRight button: takes the one there", "Left button: paints dots\nRight button: with the other colour (black or white)\nCTRL + click: takes the colour"};
 	for (int i = 0; i < 2; i ++) {
-		b = d->tools [i] = new Fl_Toggle_Button (cx + i * 86, Y + M, i ? 54 : 84, 26, toolNames [i]);
-		b->tooltip (toolTips [i]);
+		b = d->tools [i] = new Fl_Toggle_Button (cx + i * 86, Y + M, i ? 54 : 84, 26, tr (toolNames [i]));
+		if (darkTheme ()) b->selection_color (FL_SELECTION_COLOR);
+		b->tooltip (tr (toolTips [i]));
 		b->callback ([] (Fl_Widget *w, void *p) { Impl *d = impl (w, p); d->ed->tool (w == d->tools [1] ? PAINT : CHARACTERS); }, d);
 		b->clear_visible_focus ();
 	}
@@ -531,8 +535,9 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	static const char *colourTips [] = {"White (W)", "Black (B)", "Grey (G). It paints two dots side by side,\nand the other two of the character have to be of one colour"};
 	for (int i = 0; i < 3; i ++) {
 		int k = i == WHITE ? 1 : i == BLACK ? 0 : 2;
-		b = d->colours [i] = new Fl_Toggle_Button (cx + 150 + k * 52, Y + M, 50, 26, colourNames [i]);
-		b->tooltip (colourTips [i]);
+		b = d->colours [i] = new Fl_Toggle_Button (cx + 150 + k * 52, Y + M, 50, 26, tr (colourNames [i]));
+		if (darkTheme ()) b->selection_color (FL_SELECTION_COLOR);
+		b->tooltip (tr (colourTips [i]));
 		b->callback ([] (Fl_Widget *w, void *p) { Impl *d = impl (w, p); for (int i = 0; i < 3; i ++) if (w == d->colours [i]) d->ed->colour (i); }, d);
 		b->clear_visible_focus ();
 	}
@@ -551,8 +556,8 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	data = new OpData [8];							// As long as the program
 	int bx = cx;
 	for (int i = 0; i < 8; i ++) {
-		b = new Fl_Button (bx, Y + H - 36, opList [i].w, 26, opList [i].label);
-		b->tooltip (opList [i].tip);
+		b = new Fl_Button (bx, Y + H - 36, opList [i].w, 26, tr (opList [i].label));
+		b->tooltip (tr (opList [i].tip));
 		data [i] = {d, opList [i].op};
 		b->callback ([] (Fl_Widget *, void *p) { OpData *o = (OpData *) p; o->d->ed->apply ((Op) o->op); }, &data [i]);
 		b->clear_visible_focus ();
@@ -566,13 +571,13 @@ GfxEditor::GfxEditor (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H), d (ne
 	// Right
 	int rx = X + W - right;
 	Fl_Group *r = new Fl_Group (rx, Y, right, H);
-	Fl_Box *t = new Fl_Box (rx, Y + M, 256, 26, "Characters");
+	Fl_Box *t = new Fl_Box (rx, Y + M, 256, 26, tr ("Characters"));
 	t->align (FL_ALIGN_INSIDE | FL_ALIGN_LEFT);
 	d->palette = new Palette (rx, Y + 40, 385, 193, d);
-	t = new Fl_Box (rx, Y + 246, 256, 22, "In the game");
+	t = new Fl_Box (rx, Y + 246, 256, 22, tr ("In the game"));
 	t->align (FL_ALIGN_INSIDE | FL_ALIGN_LEFT);
 	d->preview = new Preview (rx, Y + 272, 288, H - 272 - M, d);
-	Fl_Light_Button *g = new Fl_Light_Button (rx + 305, Y + M, 80, 26, "Grid");
+	Fl_Light_Button *g = new Fl_Light_Button (rx + 305, Y + M, 80, 26, tr ("Grid"));
 	g->value (1);
 	g->clear_visible_focus ();
 	g->callback ([] (Fl_Widget *w, void *p) { Impl *d = impl (w, p); d->grid = ((Fl_Light_Button *) w)->value (); d->canvas->redraw (); }, d);
@@ -639,7 +644,7 @@ void GfxEditor::checkOutside () {
 	}
 	d->readConfig ();
 	d->refresh ();
-	if (any) d->status ("The files have changed outside, and have been read again");
+	if (any) d->status (tr ("The files have changed outside, and have been read again"));
 }
 
 // --- Editing -----------------------------------------------------------------
@@ -668,7 +673,7 @@ void GfxEditor::redo () {
 }
 
 void GfxEditor::copy () {
-	if (Cell *c = d->cell ()) { d->clip = *c; d->hasClip = true; d->status ("Copied"); }
+	if (Cell *c = d->cell ()) { d->clip = *c; d->hasClip = true; d->status (tr ("Copied")); }
 }
 
 void GfxEditor::paste () {
@@ -682,7 +687,7 @@ void GfxEditor::paste () {
 void GfxEditor::addCell () {
 	Doc &dc = d->doc ();
 	if (!isOpen ()) return;
-	if (dc.file.cells.size () >= (d->which == TILES ? 256 : 64)) { d->status ("There are no more"); return; }
+	if (dc.file.cells.size () >= (d->which == TILES ? 256 : 64)) { d->status (tr ("There are no more")); return; }
 	dc.before ();
 	dc.file.cells.push_back (filled (0x80));
 	d->select ((int) dc.file.cells.size () - 1);
@@ -692,7 +697,7 @@ void GfxEditor::removeLast () {
 	Doc &dc = d->doc ();
 	size_t least = d->which == TILES ? 19 : 17;		// Those the engine needs
 	if (!isOpen ()) return;
-	if (dc.file.cells.size () <= least) { d->status ("The engine needs the first " + std::to_string (least)); return; }
+	if (dc.file.cells.size () <= least) { d->status (tr ("The engine needs the first ") + std::to_string (least)); return; }
 	dc.before ();
 	dc.file.cells.pop_back ();
 	d->select (std::min (dc.sel, (int) dc.file.cells.size () - 1));
@@ -715,7 +720,7 @@ void GfxEditor::apply (Op op) {
 	}
 	d->doc ().unneeded ();
 	d->refresh ();
-	if (stay) d->status (std::to_string (stay) + (stay == 1 ? " character has" : " characters have") + " no mirror image: moved, but not flipped");
+	if (stay) d->status (std::to_string (stay) + (stay == 1 ? tr (" character has") : tr (" characters have")) + tr (" no mirror image: moved, but not flipped"));
 }
 
 // --- PNG ---------------------------------------------------------------------
@@ -729,15 +734,15 @@ bool GfxEditor::exportPng (int which, const std::string &file, std::string &err)
 	Pixels p (256, ((int) cells.size () + 7) / 8 * 32);
 	std::fill (p.v.begin (), p.v.end (), 0);
 	for (size_t i = 0; i < cells.size (); i ++) p.cell (cells [i], (int) i % 8 * 32, (int) i / 8 * 32, 1);
-	if (fl_write_png (file.c_str (), p.v.data (), p.w, p.h, 1)) { err = "can't write it"; return false; }
+	if (fl_write_png (file.c_str (), p.v.data (), p.w, p.h, 1)) { err = tr ("can't write it"); return false; }
 	return true;
 }
 
 bool GfxEditor::importPng (const std::string &file, std::string &err) {
 	Fl_PNG_Image img (file.c_str ());
-	if (img.fail () || !img.d ()) { err = "it is not a PNG"; return false; }
+	if (img.fail () || !img.d ()) { err = tr ("it is not a PNG"); return false; }
 	int w = img.data_w (), h = img.data_h (), n = img.d ();
-	if (w % 32 || h % 32) { err = "width and height should be multiples of 32"; return false; }
+	if (w % 32 || h % 32) { err = tr ("width and height should be multiples of 32"); return false; }
 
 	const uint8_t *px = (const uint8_t *) img.data () [0];
 	int ld = img.ld () ? img.ld () : w * n;
@@ -755,12 +760,12 @@ bool GfxEditor::importPng (const std::string &file, std::string &err) {
 				if (v < 384) rows [y] |= 0x80 >> x;
 			}
 			int code = charFromPixels (rows);
-			if (code < 0 && !bad ++) where = "cell " + std::to_string (cells.size ()) + ", character " + std::to_string (i & 3) + ", " + std::to_string (i >> 2);
+			if (code < 0 && !bad ++) where = tr ("cell ") + std::to_string (cells.size ()) + tr (", character ") + std::to_string (i & 3) + ", " + std::to_string (i >> 2);
 			c [i] = code < 0 ? 0x80 : (uint8_t) code;
 		}
 		cells.push_back (c);
 	}
-	if (bad) { err = std::to_string (bad) + " squares of 8x8 are not characters of the ZX81. The first one: " + where; return false; }
+	if (bad) { err = std::to_string (bad) + tr (" squares of 8x8 are not characters of the ZX81. The first one: ") + where; return false; }
 
 	// If the picture has black cells left at the end, they are not cells
 	Doc &dc = d->doc ();
