@@ -2,7 +2,7 @@
 
 A script says what happens in your game: who talks, what opens what, how it is won. It is compiled by [MSC4](https://github.com/mojontwins/msc4), the script compiler of MK1, with a target for the ZX81. If you have made scripts for MK1 v3.2, you know it already: see [Differences with MK1](#differences-with-mk1).
 
-`games/lamp` is a complete game made this way. Its script is a good place to start.
+[Churrera '81](churrera81.md#script) has an editor for scripts, which knows all that is here. `games/lamp` is a complete game made this way. Its script is a good place to start.
 
 ## Turning it on
 

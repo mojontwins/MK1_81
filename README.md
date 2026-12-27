@@ -23,7 +23,7 @@ They start by themselves when loaded, on a ZX81 or TS1000 with 16K.
 
 ## Churrera '81
 
-The companion application, `churrera81.exe`. It has the tree of the project, an editor of tiles and sprites, the settings, and the map with Aportador. It builds the game, runs it, and shows where the 16K go. See [its manual](docs/churrera81.md). It is being made: editors for the script, the code and the screens are next.
+The companion application, `churrera81.exe`. It has the tree of the project, editors for the tiles and sprites, the script and the code, the settings, and the map with Aportador. It builds the game, runs it, and shows where the 16K go. See [its manual](docs/churrera81.md). It is being made: an editor for the screens is next.
 
 ## Make your game
 

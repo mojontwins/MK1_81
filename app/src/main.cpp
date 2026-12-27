@@ -11,11 +11,14 @@
 //   churrera81 FOLDER --export-png tiles|sprites FILE.png
 //   churrera81 FOLDER --import-png tiles|sprites FILE.png
 
+#include "codeeditor.h"
 #include "files.h"
 #include "gfxeditor.h"
 #include "pages.h"
 #include "process.h"
+#include "pane.h"
 #include "project.h"
+#include "scripteditor.h"
 #include "unzip.h"
 
 #include <FL/Fl.H>
@@ -35,6 +38,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -59,6 +63,7 @@ static BehavioursPage *behavioursPage;
 static MapPage *mapPage;
 static BuildPage *buildPage;
 static TextPage *textPage;
+static Fl_Group *codePage, *scriptPage;	// The editors are made in them when they are shown
 
 static std::string home, skeleton, samples;	// MK1_81, and its folders src and games
 static Fl_Preferences prefs (Fl_Preferences::USER_L, "mojontwins.com", "churrera81");
@@ -75,9 +80,9 @@ static bool runAfter;
 
 // What there is in the tree
 struct Node {
-	enum Kind { NONE, SETTINGS, TILES, SPRITES, BEHAVIOURS, MAP, TEXT, BUILD } kind;
+	enum Kind { NONE, SETTINGS, TILES, SPRITES, BEHAVIOURS, MAP, TEXT, SCRIPT, CODE, BUILD } kind;
 	int n = 0;							// Page of the settings
-	std::string file;
+	std::string file;					// Of CODE, from dev
 	Fl_Tree_Item *item = nullptr;
 };
 static std::vector<Node> nodes;
@@ -105,7 +110,7 @@ static std::string slashes (std::string s) {
 
 // --- What is shown ---------------------------------------------------------------
 
-static bool isDirty () { return editor->isOpen () && (editor->dirty () || config.dirty () || textPage->dirty ()); }
+static bool isDirty () { return editor->isOpen () && (editor->dirty () || config.dirty () || textPage->dirty () || scriptDirty () || codeDirty ()); }
 
 static void title () {
 	std::string t = NAME;
@@ -138,6 +143,75 @@ static void fillPage () {
 	if (shown == Node::MAP) mapPage->set (&map, &config, editor->cells (GfxEditor::TILES), mapError, aportadorOpen);
 }
 
+// What the script editor shows of the game, as it is now
+static ScriptContext scriptContext () {
+	ScriptContext c;
+	c.scriptFile = editor->folder () + "/script/script.spt";
+	c.relName = "script.spt";
+	c.toolsDir = skeleton.empty () ? editor->folder () + "/utils" : skeleton + "/utils";
+	#ifndef _WIN32
+		if (!fileExists (c.toolsDir + "/msc4")) c.toolsDir = editor->folder () + "/utils";
+	#endif
+	c.maxFlags = config.number ("MAX_FLAGS", 32);
+	c.behaviours = {{1, "kills"}, {2, "hides"}, {4, "platform"}, {8, "solid"}, {64, "pick-up"}, {128, "SPECIAL TILE"}};
+	c.onDirtyChange = title;
+	ScriptMap &m = c.map;
+	for (auto &t : editor->cells (GfxEditor::TILES)) {
+		std::vector<unsigned char> p (1024);
+		for (int i = 0; i < 1024; i ++) p [i] = charPixel (t [i / 256 * 4 + i % 32 / 8], i % 8, i / 32 % 8);
+		m.pixels.push_back (p);
+	}
+	m.behs = config.behaviours;
+	if (!mapError.empty ()) return c;
+	m.mapW = map.w; m.mapH = map.h; m.scrH = map.roomH;
+	for (int y = 0; y < map.h * map.roomH; y ++) for (int x = 0; x < map.w * m.scrW; x ++) m.tiles.push_back (map.tile (x, y));
+	for (int n = 0; n < map.w * map.h; n ++) {
+		Map::Hotspot h = map.hotspot (n);
+		m.hotspots.push_back ({h.x, h.y, h.type});
+		m.enemies.push_back ({});
+		for (auto &e : map.enemies (n)) m.enemies.back ().push_back ({e.type, e.x1, e.y1, e.speed > 0 ? e.x2 : e.x1, e.speed > 0 ? e.y2 : e.y1});
+	}
+	return c;
+}
+
+static void selectNode (const Node &n);
+static void findResults (const std::string &t);
+
+static CodeContext codeContext () {
+	CodeContext c;
+	c.devDir = editor->folder () + "/dev";
+	c.configText = [] { std::string o; for (char k : config.text ()) if (k != '\r') o += k; return o; };
+	c.autoIndent = pref ("code_autoindent") != "0";
+	c.functionList = pref ("code_functions") == "1";
+	c.onOptions = [] (bool indent, bool functions) {
+		bool was = pref ("code_functions") == "1";
+		setPref ("code_autoindent", indent ? "1" : "0");
+		setPref ("code_functions", functions ? "1" : "0");
+		// The page again, but not from inside of its button
+		if (functions != was) Fl::add_timeout (0, [] (void *) {
+			if (shown != Node::CODE) return;
+			codePageClosed ();
+			codePage->clear ();
+			codePage->begin ();
+			codePageCreate (codeContext (), codePage->x () + 10, codePage->y () + 6, codePage->w () - 18, codePage->h () - 10);
+			codePage->end ();
+			codePage->redraw ();
+		});
+	};
+	c.onDirtyChange = title;
+	c.onFileShown = [] (const std::string &rel) { for (auto &n : nodes) if (n.kind == Node::CODE && n.file == rel) { Node k = n; selectNode (k); return; } };
+	c.origDir = skeleton.empty () ? "" : skeleton + "/dev";
+	c.gameName = fl_filename_name (editor->folder ().c_str ());
+	c.onLog = findResults;
+	return c;
+}
+
+// The editors go with their page. What is not saved stays
+static void leaveEditors () {
+	if (shown == Node::CODE) { codePageClosed (); codePage->clear (); }
+	if (shown == Node::SCRIPT) { scriptPageClosed (); scriptPage->clear (); }
+}
+
 static void selectNode (const Node &n) {
 	Fl_Tree_Item *i = n.item;
 	if (!i || i->is_selected ()) return;
@@ -150,6 +224,9 @@ static void show (const Node &n) {
 	std::string err;
 	if (n.kind == Node::NONE) return;
 	if (n.kind == Node::TEXT && !textPage->open (n.file, err)) { fl_alert ("%s", err.c_str ()); return; }
+	bool same = shown == n.kind;
+	if (n.kind == Node::CODE && same) { codeOpen (n.file); return; }
+	leaveEditors ();
 	shown = n.kind;
 	shownPage = n.n;
 	Fl_Group *page = nullptr;
@@ -159,14 +236,48 @@ static void show (const Node &n) {
 		case Node::BEHAVIOURS: page = behavioursPage; break;
 		case Node::MAP: page = mapPage; break;
 		case Node::TEXT: page = textPage; break;
+		case Node::SCRIPT:
+			page = scriptPage;
+			page->begin ();
+			scriptPageCreate (scriptContext (), page->x () + 10, page->y () + 6, page->w () - 18, page->h () - 10);
+			page->end ();
+			break;
+		case Node::CODE:
+			page = codePage;
+			page->begin ();
+			codePageCreate (codeContext (), page->x () + 10, page->y () + 6, page->w () - 18, page->h () - 10);
+			page->end ();
+			codeOpen (n.file);
+			break;
 		default: page = buildPage;
 	}
-	for (Fl_Group *g : {(Fl_Group *) editor, (Fl_Group *) settingsPage, (Fl_Group *) behavioursPage, (Fl_Group *) mapPage, (Fl_Group *) buildPage, (Fl_Group *) textPage})
+	for (Fl_Group *g : {(Fl_Group *) editor, (Fl_Group *) settingsPage, (Fl_Group *) behavioursPage, (Fl_Group *) mapPage, (Fl_Group *) buildPage, (Fl_Group *) textPage, codePage, scriptPage})
 		if (g == page) g->show (); else g->hide ();
 	fillPage ();
 	selectNode (n);
 	menuState ();
 	say ("");
+}
+
+// Lines of the build and of the searches: the place they are about
+static bool lineOfLog (const std::string &l, bool go) {
+	CodeError e;
+	if (codeParseError (l, e)) {
+		for (auto &n : nodes) if (n.kind == Node::CODE && n.file == e.file) {
+			if (go) { Node k = n; show (k); codeOpen (e.file, e.line); }
+			return true;
+		}
+		return false;
+	}
+	if (l.find ("mapa.apor") != std::string::npos) { if (go) for (auto &n : nodes) if (n.kind == Node::MAP) { Node k = n; show (k); return true; } return !go; }
+	if (l.find ("*** ERROR") == std::string::npos) return false;
+	size_t p = l.find ("line ");
+	if (p == std::string::npos && (p = l.find ("@ ")) != std::string::npos) p -= 3;
+	for (auto &n : nodes) if (n.kind == Node::SCRIPT) {
+		if (go) { Node k = n; show (k); if (p != std::string::npos) scriptGoto (atoi (l.c_str () + p + 5)); }
+		return true;
+	}
+	return false;
 }
 
 static void show (Node::Kind k) { for (auto &n : nodes) if (n.kind == k) { Node c = n; show (c); return; } }
@@ -196,17 +307,19 @@ static void makeTree () {
 	auto text = [&] (const std::string &g, const char *name, const std::string &file) { if (fileExists (f + file)) add (g, name, Node::TEXT, 0, f + file); };
 	text ("Screens", "Title", "/gfx/title.txt");
 	text ("Screens", "Ending", "/gfx/ending.txt");
-	text ("", "Script", "/script/script.spt");
+	if (fileExists (f + "/script/script.spt")) add ("", "Script", Node::SCRIPT);
 	std::vector<std::string> engine;
-	for (auto &n : files (f + "/dev")) {
-		std::string e = n.substr (std::min (n.size (), n.rfind ('.')));
-		if ((e != ".h" && e != ".c") || n == "config.h" || n == "rooms.h" || n == "msc.h") continue;
-		if (n.compare (0, 6, "custom") == 0) add ("Code", n, Node::TEXT, 0, f + "/dev/" + n);
+	for (auto &n : codeFiles (f + "/dev")) {
+		if (n.compare (0, 6, "custom") == 0 || n == "screens.h") add ("Code", n, Node::CODE, 0, n);
 		else engine.push_back (n);
 	}
-	for (auto &n : engine) add ("Code/Engine", n, Node::TEXT, 0, f + "/dev/" + n);
+	for (auto &n : engine) {
+		size_t p = n.rfind ('/');
+		add (p == std::string::npos ? "Code/Engine" : "Code/Engine/" + n.substr (0, p), p == std::string::npos ? n : n.substr (p + 1), Node::CODE, 0, n);
+		if (codeReadOnly (n) && nodes.back ().item) nodes.back ().item->labelfgcolor (fl_rgb_color (120, 120, 120));
+	}
 	add ("", "Build and memory", Node::BUILD);
-	for (const char *g : {"Settings", "Code/Engine"}) tree->close (g, 0);
+	for (const char *g : {"Settings", "Code/Engine", "Code/Engine/system"}) tree->close (g, 0);
 	tree->redraw ();
 }
 
@@ -327,7 +440,7 @@ static bool save () {
 			if (c == 1) renumber (map.w, config.number ("MAP_W"), true);
 		}
 	}
-	if (!editor->save (err) || !config.save (err) || !textPage->save (err)) { fl_alert ("Not everything could be saved.\n%s", err.c_str ()); return false; }
+	if (!editor->save (err) || !config.save (err) || !textPage->save (err) || !scriptSave (err) || !codeSave (err)) { fl_alert ("Not everything could be saved.\n%s", err.c_str ()); return false; }
 	editor->checkOutside ();			// The names of the tiles depend on the settings
 	if (!pushToMap (err)) { fl_alert ("%s", err.c_str ()); return false; }
 	if (!map.isApor) loadMap ();
@@ -359,7 +472,12 @@ static bool openFolder (std::string f, bool quiet = false) {
 		if (!quiet) fl_alert ("This is not the folder of a game.\n%s", err.c_str ());
 		return false;
 	}
+	leaveEditors ();
+	shown = Node::NONE;
 	config = c;
+	scriptForget ();
+	codeForget ();
+	scriptPreload (scriptContext ().toolsDir);
 	textPage->closeAll ();
 	aportadorOpen = false;
 	loadMap ();
@@ -538,12 +656,28 @@ static void build (bool run) {
 	say ("Building...");
 }
 
+static std::vector<CodeError> errorsOf (const std::string &t) {
+	std::vector<CodeError> v;
+	std::istringstream s (t);
+	CodeError e;
+	for (std::string l; std::getline (s, l);) if (codeParseError (l, e)) v.push_back (e);
+	return v;
+}
+
+static void findResults (const std::string &t) {
+	static std::string s;
+	s = t;
+	// Not from inside of the page that is left
+	Fl::add_timeout (0, [] (void *) { show (Node::BUILD); buildPage->clear (); buildPage->add (s); buildPage->add ("Click a line to go there\n"); });
+}
+
 static void built (int code) {
 	buildPage->busy (false);
 	refreshMemory ();
+	codeSetErrors (errorsOf (buildPage->text ()));
 	if (code || !fileExists (editor->folder () + "/game.p")) {
 		buildPage->add ("\nIt was not built.\n");
-		say (buildPage->bar->memory.known && buildPage->bar->memory.free < 0 ? "It does not fit in 16K" : "It was not built. What is wrong is in the page");
+		say (buildPage->bar->memory.known && buildPage->bar->memory.free < 0 ? "It does not fit in 16K" : "It was not built. Click an error to go there");
 		return;
 	}
 	buildPage->add ("\nReady: game.p\n");
@@ -606,7 +740,11 @@ static void cbNew (Fl_Widget *, void *) {
 }
 static void cbSample (Fl_Widget *w, void *) { openFolder (samples + "/" + w->label ()); }
 static void cbSave (Fl_Widget *, void *) { if (isDirty ()) save (); }
-static void cbQuit (Fl_Widget *, void *) { if (leave ()) win->hide (); }
+static void cbQuit (Fl_Widget *, void *) {
+	// FLTK closes the window with Esc, which is also to close lists and bars
+	if (Fl::event () == FL_SHORTCUT && Fl::event_key () == FL_Escape) return;
+	if (leave ()) win->hide ();
+}
 
 static void cbExport (Fl_Widget *, void *) {
 	std::string f = choose (Fl_Native_File_Chooser::BROWSE_SAVE_FILE, "Export to PNG", "PNG\t*.png", editor->sheet () ? "sprites.png" : "tiles.png"), err;
@@ -745,12 +883,17 @@ static void makeProject (int x, int y, int w, int h) {
 	mapPage = new MapPage (px, y, pw, h);
 	buildPage = new BuildPage (px, y, pw, h);
 	textPage = new TextPage (px, y, pw, h);
+	codePage = new Fl_Group (px, y, pw, h);
+	codePage->end ();
+	scriptPage = new Fl_Group (px, y, pw, h);
+	scriptPage->end ();
 	right->end ();
 	project->resizable (right);
 	project->end ();
 	settingsPage->onChange = behavioursPage->onChange = textPage->onChange = title;
 	mapPage->onEdit = editMap;
 	buildPage->onButton = button;
+	buildPage->onLine = lineOfLog;
 	builder.onOutput = [] (const std::string &s) { buildPage->add (s); };
 	builder.onExit = built;
 }
@@ -822,6 +965,8 @@ int main (int argc, char **argv) {
 		title ();
 	};
 	editor->onStatus = say;
+	ScaleTile::store () = [] (const std::string &k, const std::string &v) { setPref (("pane_" + k).c_str (), v); };
+	ScaleTile::load () = [] (const std::string &k) { return pref (("pane_" + k).c_str ()); };
 	win->show (1, argv);
 	Fl::event_dispatch (events);
 

@@ -39,7 +39,8 @@ else ()
 endif ()
 
 add_executable (churrera81 WIN32 src/main.cpp src/files.cpp src/gfx.cpp src/gfxeditor.cpp
-	src/project.cpp src/json.cpp src/base64.cpp src/process.cpp src/unzip.cpp src/pages.cpp)
+	src/project.cpp src/json.cpp src/base64.cpp src/process.cpp src/unzip.cpp src/pages.cpp
+	src/codeeditor.cpp src/scripteditor.cpp src/tileview.cpp)
 target_link_libraries (churrera81 PRIVATE fltk::images fltk::fltk ${ZLIB})
 if (MINGW)
 	# A program that needs no DLLs

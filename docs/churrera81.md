@@ -19,7 +19,9 @@ On the left is everything the game has. Click on something to open it.
 | Graphics | Tiles, sprites, and what each tile does |
 | Map and enemies | A look at the map, and Aportador to change it |
 | Settings | `dev/config.h`, in pages |
-| Screens, Script, Code | The files, as text |
+| Screens | Title and ending, as text |
+| Script | `script/script.spt`, with the rooms and the tiles at hand |
+| Code | The files in `dev`. Yours are at the top, and the rest are in Engine |
 | Build and memory | The game, and where the 16K go |
 
 **CTRL + S** saves everything that has changed. If you change a file with another program, it is read again when you come back.
@@ -43,6 +45,33 @@ The map is then in `map/mapa.apor`. New games have it from the start. The first 
 - Rooms are always 8 tiles wide. The size of the map can be changed in the settings or in Aportador, and the other follows. If the width changes, the rooms have other numbers: `SCR_INICIO` and `SCR_FIN` are changed for you, but not the ones in a script.
 - The tiles in Aportador are the ones you had when you opened it. Close it and open it again to see new ones.
 
+### Script
+
+What can be written is in [Scripting](scripting.md). Turn on `ACTIVATE_SCRIPTING` in the settings to use it.
+
+- As you type, it offers what can go there, with what it does. **CTRL + SPACE** does it at any time, and **TAB** goes to the next thing to fill in. What MSC4 does not take is red.
+- On the right is the room that the line is about, with the tiles it names in orange. Click on a tile and its `x, y` goes into the script. Click on one of the tiles above and its number does.
+- Inside a block of `DECOS`, choose a tile and paint on the room. The right button removes.
+- **Outline** has the sections. **Flags** has the flags with their names, how many times they are set and read, and which ones look wrong.
+- **Check** (CTRL + F7) compiles the script without building the game. Click on an error to go to its line.
+
+| | |
+|---|---|
+| CTRL + PAGE UP, PAGE DOWN | Clause before, after. With SHIFT, section |
+
+### Code
+
+It is the editor of Churrera. Two files can be seen side by side: click on a side, then on a file.
+
+- What the settings leave out is grey.
+- **F12**, or CTRL + click, goes to where something is defined. **ALT + LEFT** comes back.
+- **CTRL + F** finds, **CTRL + H** replaces, and **CTRL + SHIFT + F** finds in all the files.
+- **Reindent** and **Auto-indent** use our style.
+- **Changes** shows what is different from the engine in `src`.
+- **?** has the rest of the keys.
+
+`config.h`, `rooms.h` and `msc.h` can be read, but not changed: the settings or the build make them.
+
 ### Build and run
 
 | | |
@@ -56,7 +85,9 @@ The first time, it asks for what it needs:
 - **z88dk 1.10**. On Windows, it can install the one in `env` in `C:\z88dk10-orig`. On Linux, make it with `tools/linux/make_z88dk.sh`.
 - **The emulator**, EightyOne for example. It is started with the `.p` file, so set it to a ZX81 with 16K.
 
-Both can be changed in **Game > Programs**. What it runs is the `comp.bat` or `comp.sh` of the game, so you can build without the application too.
+Both can be changed in **Game > Programs**.
+
+If something is wrong, click on the error to go to it, in the code, the script or the map. What it runs is the `comp.bat` or `comp.sh` of the game, so you can build without the application too.
 
 Each game has its own copy of the engine. When you get a new version of MK1_81, open your game and choose **Game > Update the engine**. Your files stay as they are.
 

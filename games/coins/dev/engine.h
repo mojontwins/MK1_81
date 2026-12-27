@@ -785,17 +785,17 @@ void flick_screen (void) {
 		}
 	}
 	#if MAP_H > 1
-	else if (player.y == MAX_GPY * 64 && player.vy > 0) {
-		if (y_pant < MAP_H - 1
-		#ifdef ENABLE_CUSTOM_FLICK
-				&& flick_down ()
-		#endif
-			) {
-			y_pant ++; n_pant += MAP_W;
-			gpy = 0;
-			player.y = 0;
+		else if (player.y == MAX_GPY * 64 && player.vy > 0) {
+			if (y_pant < MAP_H - 1
+			#ifdef ENABLE_CUSTOM_FLICK
+					&& flick_down ()
+			#endif
+				) {
+				y_pant ++; n_pant += MAP_W;
+				gpy = 0;
+				player.y = 0;
+			}
 		}
-	}
 	#endif
 }
 

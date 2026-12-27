@@ -10,9 +10,9 @@
 #include <FL/Fl_Input.H>
 #include <FL/Fl_Int_Input.H>
 #include <FL/Fl_Toggle_Button.H>
+#include <FL/Fl_Window.H>
 #include <FL/fl_draw.H>
 #include <algorithm>
-#include <cmath>
 #include <cstdlib>
 
 static const int M = 14;
@@ -429,39 +429,34 @@ int MemoryBar::handle (int e) {
 	return Fl_Widget::handle (e);
 }
 
-// --- Code ------------------------------------------------------------------------
-
-template <class B> void Code<B>::draw () {
-	// FLTK finds the tab stops with int (x / tab): if a tab is not a whole number
-	// of pixels, x can be a hair before the stop, and the next tab adds nothing.
-	// So letters are a number of quarters of a pixel wide. As in Churrera
-	this->mColumnScale = 0;
-	this->x_to_col (0);
-	if (this->mColumnScale < 1) this->mColumnScale = this->textsize () * 0.6;
-	this->mColumnScale = std::floor (this->mColumnScale * 4 + 0.5) / 4;
-	B::draw ();
-	#ifdef _WIN32
-		// The space under the letters is rounded down, and the underscore of
-		// Courier New is just there: the line below covers it. Here it is again
-		Fl_Text_Buffer *b = this->mBuffer;
-		if (!b || !this->mLineStarts) return;
-		auto &a = this->text_area;
-		int cw = (int) std::ceil (this->mColumnScale);
-		fl_push_clip (a.x, a.y, a.w, a.h);
-		for (int l = 0; l < this->mNVisibleLines; l ++) {
-			int p = this->mLineStarts [l], x, y;
-			if (p < 0) break;
-			for (int e = b->line_end (p); p < e; p = b->next_char (p)) {
-				if (b->byte_at (p) != '_' || !this->position_to_xy (p, &x, &y)) continue;
-				fl_color (b->primary_selection ()->includes (p) ? fl_contrast (this->textcolor (), Fl::focus () == this ? this->selection_color () : fl_color_average (this->color (), this->selection_color (), 0.4f)) : this->textcolor ());
-				fl_rectf (x, y + this->mMaxsize - 1, cw, 1);
-			}
-		}
-		fl_pop_clip ();
-	#endif
-}
-
 // --- Build -----------------------------------------------------------------------
+
+struct BuildPage::Log : public Code<Fl_Text_Display> {
+	BuildPage *page = nullptr;
+	Log (int x, int y, int w, int h) : Code (x, y, w, h) {}
+	bool at (bool go) {
+		if (!page->onLine || !buffer ()->length () || !Fl::event_inside (text_area.x, text_area.y, text_area.w, text_area.h)) return false;
+		char *t = buffer ()->line_text (xy_to_position (Fl::event_x (), Fl::event_y (), CURSOR_POS));
+		std::string l = t;
+		free (t);
+		return page->onLine (l, go);
+	}
+	int handle (int e) override {
+		if (e == FL_ENTER || e == FL_MOVE) {
+			Code::handle (e);
+			window ()->cursor (at (false) ? FL_CURSOR_HAND : FL_CURSOR_DEFAULT);
+			return 1;
+		}
+		if (e == FL_LEAVE) window ()->cursor (FL_CURSOR_DEFAULT);
+		if (e == FL_RELEASE && Fl::event_button () == FL_LEFT_MOUSE && Fl::event_is_click () && at (false)) {
+			Code::handle (e);
+			window ()->cursor (FL_CURSOR_DEFAULT);
+			at (true);					// The last thing: this page is left
+			return 1;
+		}
+		return Code::handle (e);
+	}
+};
 
 BuildPage::BuildPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H) {
 	heading (X + M, Y + 10, W - 2 * M, "Build and memory");
@@ -476,8 +471,9 @@ BuildPage::BuildPage (int X, int Y, int W, int H) : Fl_Group (X, Y, W, H) {
 	g->end ();
 	bar = new MemoryBar (X + M, Y + 84, W - 2 * M, 80);
 	bar->legend = true;
-	out = new Code<Fl_Text_Display> (X + M, Y + 172, W - 2 * M, H - 172 - 8);
+	out = new Log (X + M, Y + 172, W - 2 * M, H - 172 - 8);
 	out->buffer (new Fl_Text_Buffer);
+	out->page = this;
 	out->textfont (FL_COURIER);
 	out->textsize (13);
 	out->cursor_style (Fl_Text_Display::SIMPLE_CURSOR);
@@ -492,6 +488,13 @@ void BuildPage::add (const std::string &t) {
 	out->buffer ()->append (t.c_str ());
 	out->insert_position (out->buffer ()->length ());
 	out->show_insert_position ();
+}
+
+std::string BuildPage::text () const {
+	char *t = out->buffer ()->text ();
+	std::string s = t;
+	free (t);
+	return s;
 }
 
 void BuildPage::busy (bool b) {

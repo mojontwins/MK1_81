@@ -39,11 +39,12 @@ public:
 	bool setNumber (const std::string &name, int value);	// True if it changes
 	void setBehaviour (int tile, int value);
 
+	std::string text () const;				// As it is now
+
 private:
 	std::string file, saved;
 	std::vector<std::string> lines;
 	bool crlf = false;
-	std::string text () const;
 	void parse ();
 };
 

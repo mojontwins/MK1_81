@@ -2,6 +2,7 @@
 // Copyleft 2026 The Mojon Twins
 
 #include "files.h"
+#include "util.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -12,12 +13,13 @@
 	#include <windows.h>
 #endif
 
-namespace fs = std::filesystem;
-
 static fs::path path (const std::string &s) {
 	// If it isn't UTF-8 it throws. Then, a name which won't be found
 	try { return fs::u8path (s); } catch (const std::exception &) { return fs::path (); }
 }
+
+fs::path P (const std::string &s) { return path (s); }
+std::string S (const fs::path &p) { return p.u8string (); }
 
 bool readFile (const std::string &file, std::string &text) {
 	std::ifstream f (path (file), std::ios::binary);
