@@ -120,7 +120,7 @@ void SettingsPage::fill () {
 	for (int k : cfg->pages [page].items) {
 		const auto &i = cfg->items [k];
 		if (!i.hint.empty ()) y += 6 + text (tr (i.hint), x, w, dimColour ());
-		bool size = mapOpen && (i.name == "MAP_W" || i.name == "MAP_H" || i.name == "ROOM_H");
+		bool size = mapOpen && (i.name == "MAP_W" || i.name == "MAP_H" || i.name == "ROOM_H" || i.name == "ROOM_W");
 		Row *r = new Row (this, k, isNumber (i.value));
 		if (i.optional) {
 			r->on = new Fl_Check_Button (x, y, NAME, 24);
@@ -299,7 +299,7 @@ struct MapPage::View : public Fl_Widget {
 		fl_pop_clip ();
 	}
 	void drawMap () {
-		const int GAP = 3, RW = 8, tw = map->w * RW, th = map->h * map->roomH;
+		const int GAP = 3, RW = map->roomW, tw = map->w * RW, th = map->h * map->roomH;
 		int px = 32;
 		while (px > 2 && (tw * px + (map->w - 1) * GAP > w () - 16 || th * px + (map->h - 1) * GAP > h () - 16)) px --;
 		int rw = RW * px, rh = map->roomH * px;
@@ -388,7 +388,7 @@ void MapPage::set (const Map *m, const Config *c, const std::vector<Cell> &tiles
 	if (!open && error.empty ()) {
 		int e = 0, h = 0;
 		for (int i = 0; i < m->w * m->h; i ++) { e += (int) m->enemies (i).size (); h += m->hotspot (i).type != 0; }
-		t = std::to_string (m->w) + " x " + std::to_string (m->h) + tr (" rooms, ") + std::to_string (m->roomH) + tr (" tiles high. Enemies and platforms: ") + std::to_string (e) + tr (". Objects, keys and refills: ") + std::to_string (h) + tr (". P is the player");
+		t = std::to_string (m->w) + " x " + std::to_string (m->h) + tr (" rooms of ") + std::to_string (m->roomW) + " x " + std::to_string (m->roomH) + tr (" tiles. Enemies and platforms: ") + std::to_string (e) + tr (". Objects, keys and refills: ") + std::to_string (h) + tr (". P is the player");
 	}
 	text->copy_label (t.c_str ());
 	for (auto b : edit) if (open || !error.empty ()) b->deactivate (); else b->activate ();

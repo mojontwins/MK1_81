@@ -64,18 +64,19 @@ static int A_begin, A_end, A_wait, A_isrc, A_ending, A_over, A_updn, A_player, A
 static int rooms, tiles, nact, n_flags;
 static const char *act[64];
 static const struct { const char *n; int *a; } sym[] = {
-	{"_UPD_BEGIN", &A_begin}, {"_UPD_END", &A_end}, {"UPD_WAIT", &A_wait}, {"_ISRC", &A_isrc}, {"_UPD_N", &A_updn}, {"_PLAYER", &A_player},
+	{"_UPD_BEGIN", &A_begin}, {"_UPD_END", &A_end}, {"UPD_WAIT", &A_wait}, {"_ISRC", &A_isrc}, {"_PLAYER", &A_player},
 	{"_N_PANT", &A_pant}, {"_ROOM_FLAGS", &A_flags}, {"_MAP_BUFF", &A_map},
 	{"_ENEMS", &A_enems}, {"_GAME_ENDING", &A_ending}, {"_GAME_OVER", &A_over}, {"_MAIN", &A_main}, {"_ZX81_INIT", &A_init},
-	{"_FLAGS", &A_flag}};               /* The last one is only there with a script */
+	{"_UPD_N", &A_updn}, {"_FLAGS", &A_flag}};  /* The last two: only in normal rooms, and with a script */
 #define N_SYM (int) (sizeof sym / sizeof *sym)
 #define HOLD 2                  /* Steps each key is held */
 
+static void no_updates(void) { if (A_updn) mem[A_updn] = 0; }
 static void die(const char *m, const char *x) { fprintf(stderr, "solve: %s%s\n", m, x); exit(1); }
 
 static void read_symbols(const char *game) {
 	char fn[600], l[400], name[200];
-	int v, rh = 0, w = 0, h = 0;
+	int v, rh = 0, rw = 8, w = 0, h = 0;
 	snprintf(fn, sizeof fn, "%s/dev/game.map", game);
 	FILE *f = fopen(fn, "r");
 	if (!f) die("build the game first. No ", fn);
@@ -85,20 +86,21 @@ static void read_symbols(const char *game) {
 		if (!*a && !*b) *sym[i].a = v & 0xffff;
 	}
 	fclose(f);
-	for (int i = 0; i < N_SYM - 1; i++) if (!*sym[i].a) die("this is not in game.map: ", sym[i].n);
+	for (int i = 0; i < N_SYM - 2; i++) if (!*sym[i].a) die("this is not in game.map: ", sym[i].n);
 	snprintf(fn, sizeof fn, "%s/dev/config.h", game);
 	if (!(f = fopen(fn, "r"))) die("no ", fn);
 	while (fgets(l, sizeof l, f)) if (sscanf(l, " #define %199s %d", name, &v) == 2) {
 		if (!strcmp(name, "MAP_W")) w = v;
 		if (!strcmp(name, "MAP_H")) h = v;
 		if (!strcmp(name, "ROOM_H")) rh = v;
+		if (!strcmp(name, "ROOM_W")) rw = v;
 		if (!strcmp(name, "MAX_FLAGS")) n_flags = v;
 	}
 	fclose(f);
 	if (!A_flag) n_flags = 0;
 	rooms = w * h;
-	tiles = rh * 8;
-	buf_lo = 0x8000 - 192 - (33 * rh * 4 + 1);
+	tiles = rh * rw;
+	buf_lo = 0x8000 - 192 - (rw == 8 ? 33 * rh * 4 + 1 : 2 * 796);
 }
 
 /* Is it the update of the main loop? Scripts call it too */
@@ -147,7 +149,7 @@ static void start_game(void) {
 			if (i > 20000000) die("the game does not start with M", "");
 			z.halted = 0;
 			if (z.pc == A_wait) mem[A_isrc] = 3;
-			else if (z.pc == A_begin) { mem[A_updn] = 0; z.pc = A_end; continue; }
+			else if (z.pc == A_begin) { no_updates(); z.pc = A_end; continue; }
 			else if (z.pc == A_init) z.pc = 0;      /* It turns the display on. Here, a RET */
 			setkeys(i / 50000 & 1 ? "M" : "");
 			if ((i & 255) == 255) mem[A_isrc]++;
@@ -165,14 +167,14 @@ static void start_game(void) {
 /* One step of the game, from the moment it would draw to the next one. 0 = game over, 2 = won */
 static int step(const char *k) {
 	setkeys(k);
-	mem[A_updn] = 0;
+	no_updates();
 	z.pc = A_end;
 	for (long i = 0; i < 4000000; i++) {
 		z.halted = 0;
 		if (z.pc == A_wait) mem[A_isrc] = 3;
 		else if (z.pc == A_begin) {
 			if (main_update()) return 1;
-			mem[A_updn] = 0;
+			no_updates();
 			z.pc = A_end;
 		}
 		if (i > 40000) setkeys(i / 10000 & 1 ? "M" : "");   /* A text box: press and release */

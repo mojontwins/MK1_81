@@ -157,7 +157,7 @@ bool updateEngine (const std::string &skeleton, const std::string &folder, int &
 	std::error_code e;
 	std::vector<std::string> v;
 	changed = 0;
-	for (const char *n : {"assets.h", "churromain.c", "definitions.h", "engine.h", "mainloop.h", "scripting.h", "ult81.h", "zx81.h"}) v.push_back (std::string ("/dev/") + n);
+	for (const char *n : {"assets.h", "churromain.c", "definitions.h", "engine.h", "mainloop.h", "scripting.h", "ult81.h", "zx81.h", "zx81_wide.h"}) v.push_back (std::string ("/dev/") + n);
 	for (auto &n : files (skeleton + "/dev/system")) if (n.compare (0, 4, "mk81") == 0) v.push_back ("/dev/system/" + n);
 	for (auto &n : v) {
 		std::string a, b;

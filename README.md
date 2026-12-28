@@ -9,6 +9,7 @@ Rooms are one screen wide and taller than the screen. They scroll vertically ins
 | Game | |
 |---|---|
 | `games/tower/game.p` | *Coin Tower*. 18 rooms, 10 coins, and a way out at the top. Pushable boxes, moving platforms, fanties |
+| `games/cheril/game.p` | *Cheril of the Bosque*, from MK1 v3.2, being ported. 25 rooms of 15 x 10 tiles, wider than the screen. Its graphics are provisional |
 | `games/lamp/game.p` | *The Lamp*. Six rooms, made with a script: a wizard, a lever, a portal. Press A to talk and use things |
 | `games/coins/game.p` | Six rooms and five coins |
 | `demos/*.p` | One room for each option of the engine |

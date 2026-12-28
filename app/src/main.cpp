@@ -184,7 +184,7 @@ static ScriptContext scriptContext () {
 	}
 	m.behs = config.behaviours;
 	if (!mapError.empty ()) return c;
-	m.mapW = map.w; m.mapH = map.h; m.scrH = map.roomH;
+	m.mapW = map.w; m.mapH = map.h; m.scrW = map.roomW; m.scrH = map.roomH;
 	for (int y = 0; y < map.h * map.roomH; y ++) for (int x = 0; x < map.w * m.scrW; x ++) m.tiles.push_back (map.tile (x, y));
 	for (int n = 0; n < map.w * map.h; n ++) {
 		Map::Hotspot h = map.hotspot (n);
@@ -354,7 +354,7 @@ static bool pushToMap (std::string &err) {
 	removeFile (tmp);
 	map.setTileset (png);
 	map.setBehaviours (config.behaviours);
-	map.resize (config.number ("MAP_W", map.w), config.number ("MAP_H", map.h), config.number ("ROOM_H", map.roomH));
+	map.resize (config.number ("MAP_W", map.w), config.number ("MAP_H", map.h), config.number ("ROOM_H", map.roomH), config.number ("ROOM_W", 8));
 	mapBehaviours = config.behaviours;
 	return map.save (err);
 }
@@ -379,6 +379,8 @@ static void sizeToConfig () {
 	bool any = config.setNumber ("MAP_W", map.w);
 	any |= config.setNumber ("MAP_H", map.h);
 	any |= config.setNumber ("ROOM_H", map.roomH);
+	if (config.number ("ROOM_W", 8) != map.roomW) { config.setRoomW (map.roomW); any = true; }
+	if (config.number ("ROOM_W", 8) != map.roomW) mapError = tr ("The rooms are wide, and config.h is from before them. Copy the line of ROOM_W from the config.h in src");
 	if (any) say (tr ("The size of the map has changed in Aportador, and the configuration too") + (rooms.empty () ? "" : ". " + rooms));
 
 }
@@ -448,7 +450,7 @@ static bool save () {
 	std::string err;
 	bool outside = editor->conflict () || screens->conflict () || (config.dirty () && config.changedOutside ());
 	if (outside && fl_choice (tr ("Some files have also changed outside.\nWrite yours over them?"), tr ("Cancel"), tr ("Write mine"), nullptr) != 1) return false;
-	if (map.isApor && !aportadorOpen && map.wouldLose (config.number ("MAP_W"), config.number ("MAP_H"), config.number ("ROOM_H"))
+	if (map.isApor && !aportadorOpen && map.wouldLose (config.number ("MAP_W"), config.number ("MAP_H"), config.number ("ROOM_H"), goodRoomW (config.number ("ROOM_W", 8)) ? config.number ("ROOM_W", 8) : map.roomW)
 		&& fl_choice (tr ("The map is going to be smaller, and there are tiles in what is left out.\nThey will be lost."), tr ("Cancel"), tr ("Make it smaller"), nullptr) != 1) return false;
 	if (map.isApor && !aportadorOpen) {
 		std::string rooms = renumber (map.w, config.number ("MAP_W"), false);

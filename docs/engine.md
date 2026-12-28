@@ -44,6 +44,7 @@ The display can't skip the end of a row, so there is no room buffer. There are t
 | Everything, at 60 Hz | 13 steps per second |
 
 - `ROOM_W * ROOM_H` is 255 at most.
+- `games/cheril` is an example.
 - `cam_x` is the camera, and `CAM_LEFT` and `CAM_RIGHT` are as `CAM_TOP` and `CAM_BOTTOM`, 12 and 16 if they are not defined.
 - `zx81_print` writes in the cells of the screen, not of the room.
 - The next step draws everything again. `PRINT TILE`, in the scripts, changes `map_buff`.

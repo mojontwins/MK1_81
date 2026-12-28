@@ -52,13 +52,34 @@ int main (int argc, char **argv) {
 
 		// Bigger and back, nothing changes. Smaller, the rest stays in its place
 		int w = n.w, h = n.h;
-		n.resize (w + 2, h + 1, 16);
+		n.resize (w + 2, h + 1, 16, 8);
 		CHECK (n.tile ((w - 1) * 8 + 3, (h - 1) * 16 + 11) == m.tile ((w - 1) * 8 + 3, (h - 1) * 12 + 11));
 		CHECK (n.enemies ((h - 1) * (w + 2) + w - 1).size () == m.enemies (h * w - 1).size ());
-		CHECK (!n.wouldLose (w, h, 12) && n.wouldLose (w, h, 6));
-		n.resize (w, h, 12);
+		CHECK (!n.wouldLose (w, h, 12, 8) && n.wouldLose (w, h, 6, 8));
+		n.resize (w, h, 12, 8);
 		for (int y = 0; y < m.h * 12; y ++) for (int x = 0; x < m.w * 8; x ++) CHECK (m.tile (x, y) == n.tile (x, y));
 		for (int r = 0; r < w * h; r ++) CHECK (m.hotspot (r).type == n.hotspot (r).type && m.enemies (r).size () == n.enemies (r).size ());
+	}
+
+	// Wide rooms, and back
+	{
+		Config c;
+		Map m, n;
+		std::string f = tmp + "/src";
+		CHECK (c.load (top + "/src/dev/config.h", err) && m.load (f, c, err) && n.load (f, c, err));
+		c.setRoomW (15);
+		CHECK (c.number ("ROOM_W", 8) == 15 && c.dirty ());
+		n.resize (m.w, m.h, m.roomH, 15);
+		CHECK (n.roomW == 15 && n.tile (15 * (m.w - 1) + 3, 11) == m.tile (8 * (m.w - 1) + 3, 11) && !n.tile (9, 11));
+		CHECK (n.save (err));
+		Map k;
+		CHECK (k.load (f, c, err) && k.roomW == 15 && !k.wouldLose (m.w, m.h, m.roomH, 8));
+		k.resize (m.w, m.h, m.roomH, 13);
+		CHECK (k.roomW == 15);
+		k.resize (m.w, m.h, m.roomH, 8);
+		for (int y = 0; y < m.h * m.roomH; y ++) for (int x = 0; x < m.w * 8; x ++) CHECK (m.tile (x, y) == k.tile (x, y));
+		c.setRoomW (8);
+		CHECK (!c.dirty () && c.number ("ROOM_W", 8) == 8);
 	}
 
 	// An old game, with an engine that someone changed

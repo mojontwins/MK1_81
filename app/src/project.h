@@ -37,6 +37,7 @@ public:
 	// Changes an item, and its line
 	void set (int item, bool on, const std::string &value);
 	bool setNumber (const std::string &name, int value);	// True if it changes
+	void setRoomW (int v);					// Off if it is 8
 	void setBehaviour (int tile, int value);
 
 	std::string text () const;				// As it is now
@@ -50,12 +51,14 @@ private:
 
 // The map: what is in map/mapa.apor or, if the game has none, in
 // map/mapa.txt and enems/enems.txt
+bool goodRoomW (int w);					// 8, 15 or 16
+
 class Map {
 public:
 	struct Enemy { int type, x1, y1, x2, y2, speed; };
 	struct Hotspot { int x = 0, y = 0, type = 0; };
 
-	int w = 0, h = 0, roomH = 0;		// In rooms, and tiles
+	int w = 0, h = 0, roomH = 0, roomW = 8;	// In rooms, and tiles
 	bool isApor = false;
 
 	// Reads what there is. The size of the .txt files is in config.h
@@ -70,8 +73,8 @@ public:
 	void setTileset (const std::string &png);
 	void setBehaviours (const std::vector<int> &b);
 	// True if there was something in what is left out
-	bool wouldLose (int w, int h, int roomH) const;
-	void resize (int w, int h, int roomH);
+	bool wouldLose (int w, int h, int roomH, int roomW) const;
+	void resize (int w, int h, int roomH, int roomW);	// Nothing if roomW is wrong
 	bool save (std::string &err);			// To map/mapa.apor
 
 private:
