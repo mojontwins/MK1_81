@@ -1,9 +1,9 @@
-; Cheril of the Bosque. Types 5 to 7 wander, from where they start (custom.h). The rest go in straight
-; lines: in the original, some of them go diagonally
+; Cheril of the Bosque. Types 5 to 7 wander, from where they start (custom.h). Some of the
+; rest go on both axes (ENABLE_DIAGONAL_ENEMS)
 
 room 0
 key 1 1
-enemy 3 1 2 1 8 1
+enemy 3 1 2 3 8 1
 enemy 1 10 1 10 8 2
 enemy 2 11 8 11 1 2
 
@@ -49,7 +49,7 @@ room 8
 object 7 1
 enemy 2 11 3 3 3 2
 enemy 1 4 1 11 1 2
-enemy 3 11 5 2 5 2
+enemy 3 11 5 2 6 2
 
 room 9
 object 6 2
@@ -65,14 +65,14 @@ enemy 3 1 1 1 1 1
 
 room 11
 object 13 1
-enemy 3 2 1 12 1 1
-enemy 1 10 1 1 1 2
+enemy 3 2 1 12 8 1
+enemy 1 10 1 1 6 2
 enemy 5 13 3 12 3 1
 
 room 12
-enemy 1 2 2 2 6 2
-enemy 2 4 1 10 1 2
-enemy 3 12 3 12 7 2
+enemy 1 2 2 4 6 2
+enemy 2 4 1 10 2 2
+enemy 3 12 3 10 7 2
 
 room 13
 object 13 4
@@ -94,23 +94,23 @@ enemy 5 10 3 10 7 1
 room 16
 enemy 1 8 1 8 8 1
 enemy 2 6 1 6 8 1
-enemy 3 1 4 6 4 2
+enemy 3 1 4 6 7 2
 
 room 17
 key 4 8
 enemy 1 2 2 12 2 2
-enemy 2 10 3 10 8 1
-enemy 3 11 7 2 7 2
+enemy 2 10 3 12 8 1
+enemy 3 11 7 2 8 2
 
 room 18
 object 3 1
-enemy 2 3 2 9 2 2
+enemy 2 3 2 9 3 2
 enemy 4 9 7 3 7 2
 enemy 1 1 1 1 8 2
 
 room 19
 object 7 2
-enemy 1 3 1 3 5 2
+enemy 1 3 1 5 5 2
 enemy 2 2 5 3 5 2
 enemy 4 2 7 2 7 1
 
@@ -122,13 +122,13 @@ enemy 4 13 7 13 1 2
 
 room 21
 object 6 6
-enemy 2 1 8 1 1 1
+enemy 2 1 8 6 1 1
 enemy 1 12 1 12 8 2
 enemy 3 10 8 10 3 2
 
 room 22
 key 13 2
-enemy 4 2 1 2 8 2
+enemy 4 2 1 6 8 2
 enemy 5 7 5 7 4 1
 enemy 3 12 1 12 7 2
 

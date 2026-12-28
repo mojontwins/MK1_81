@@ -223,6 +223,51 @@ def boxes_blocked():
 
 
 @test
+def diagonal():
+	"""Routes on both axes: each one goes and comes back on its own, at the same speed"""
+	air = "\n11111111" + "\n10000001" * 10 + "\n33333333\n"
+	g = Game("diagonal", "ENABLE_DIAGONAL_ENEMS", "PLAYER_NUM_OBJETOS", map=air, start=(1, 10),
+		enems="room 0\nenemy 1 1 1 3 6\nenemy 2 6 8 3 3 2\nenemy 3 4 1 4 9\n")
+	r = g.play(keys("250"), *[("enems", 8 * i + j) for i in range(3) for j in (3, 4)], "en_ct")
+
+	def wave(a, b, n):
+		"""n steps after leaving a for b, and back"""
+		if a == b: return a
+		n %= 2 * abs(b - a)
+		return a + (1 if b > a else -1) * min(n, 2 * abs(b - a) - n)
+	seen = [set(), set()]
+	for s in r[:250]:
+		ct = s[6]
+		for i, (x1, y1, x2, y2, steps) in enumerate(((1, 1, 3, 6, 1), (6, 8, 3, 3, 2), (4, 1, 4, 9, 1))):
+			want = (wave(x1 * 4, x2 * 4, ct // steps), wave(y1 * 4, y2 * 4, ct // steps))
+			if s[i * 2:i * 2 + 2] != want:
+				fail(g.name, "enemy %d is at %s after %d steps, and should be at %s" % (i, s[i * 2:i * 2 + 2], ct, want))
+				return g
+			if i < 2: seen[i].add(want)
+	check(g.name, "it is not a line: %d and %d places" % tuple(len(s) for s in seen), all(len(s) > 30 for s in seen))
+	g.check_screen(keys("250"), range(5, 240, 47))
+
+	# A platform takes the player with it, on both axes
+	h = Game("diagonal_platform", "ENABLE_DIAGONAL_ENEMS", "PLAYER_NUM_OBJETOS", map=air, start=(1, 3), enems="room 0\nenemy 4 1 4 4 9 2\n")
+	r = h.play(keys("240"), "gpx", "gpy", ("enems", 3), ("enems", 4), ("player", 11))
+	check(h.name, "the player stays on it: %s" % {(s[0] - s[2], s[1] - s[3]) for s in r[40:]}, len({s[0] - s[2] for s in r[40:]}) == 1 and all(s[3] - s[1] in (3, 4, 5) for s in r[40:]))
+	check(h.name, "and goes all the way", {s[0] for s in r} >= set(range(4, 17)))
+	os.remove(TOP + "/demos/diagonal_platform.p")
+
+	# With boxes, they turn back at obstacles, also when only a corner touches them
+	rows = ["11111111", "10000001", "10010001", "10000001", "10000101", "10000001", "11000001", "10001001", "10000001", "10000001", "10000001", "33333333"]
+	b = Game("diagonal_boxes", "ENABLE_DIAGONAL_ENEMS PLAYER_PUSH_BOXES", "PLAYER_NUM_OBJETOS", map="\n" + "\n".join(rows) + "\n", start=(6, 10),
+		enems="room 0\nenemy 1 1 1 5 8\nenemy 2 6 9 2 2 2\nenemy 3 4 9 1 3\n")
+	r = b.play(keys("250"), *[("enems", 8 * i + j) for i in range(3) for j in (3, 4)])
+	places = [{s[i * 2:i * 2 + 2] for s in r[1:]} for i in range(3)]
+	bad = [(i, p) for i in range(3) for p in places[i] if any(rows[(p[1] + dy) // 4][(p[0] + dx) // 4] != "0" for dx in (0, 3) for dy in (0, 3))]
+	check(b.name, "never inside an obstacle: %s" % bad[:4], not bad)
+	check(b.name, "and they do not get stuck: %s" % [len(p) for p in places], all(len(p) > 15 for p in places))
+	os.remove(TOP + "/demos/diagonal_boxes.p")
+	return g
+
+
+@test
 def jetpac():
 	g = Game("jetpac", "PLAYER_HAS_JETPAC ENABLE_PICKUPS", "PLAYER_HAS_JUMP PLAYER_NUM_OBJETOS", {"PLAYER_NUM_PICKUPS": 6}, start=(3, 10),
 		map="11111111\n10000001\n10C00C01\n10000001\n10011001\n10000001\n1C0000C1\n10000001\n11000011\n10C00C01\n10000001\n33333333", tiles={12: COIN, 13: COIN2}, beh={12: 64, 13: 64})

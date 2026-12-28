@@ -82,6 +82,7 @@
 // Enemies
 // -------
 
+#define ENABLE_DIAGONAL_ENEMS           // Enemies which start and end in different rows and columns bounce in that rectangle
 //#define RESPAWN_ON_ENTER              // Enemies come back when you enter the room again
 //#define ENABLE_FANTIES                // Enemies of type 5 fly to the player
 //#define RANDOM_RESPAWN                // Killed enemies come back as fanties. Needs ENABLE_FANTIES

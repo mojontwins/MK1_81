@@ -137,7 +137,7 @@ If there is a project of Aportador, `map/mapa.apor`, the map, enemies and hotspo
 That is an object at tile 2, 5, and an enemy of type 3 which starts at 1, 7, goes to 4, 7 and back, and takes 2 steps per cell. Steps are 1, 2 or 4.
 
 - Three enemies and one hotspot per room.
-- Enemies move along one axis. Types 1 to 3 hurt. Type 4 is a platform, and should not go above row 1.
+- Enemies move along one axis. With `ENABLE_DIAGONAL_ENEMS` they can use both, like in MK1: each one goes and comes back on its own at the same speed, so they bounce inside a rectangle. Types 1 to 3 hurt. Type 4 is a platform, and should not go above row 1.
 - They ignore the map. With `PLAYER_PUSH_BOXES`, they turn back at obstacles.
 - Type 5 is a fanty, with `ENABLE_FANTIES`. It only uses the starting point.
 - A room starts again when the player enters, but dead enemies, hotspots and open locks are remembered in `room_flags`.

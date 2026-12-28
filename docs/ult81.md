@@ -65,7 +65,7 @@ Bits are read from the highest.
 | 2 | Number of enemies |
 | 3, 1, 2, 3, 4, 4 | For each: type, 1 if vertical, speed (moves when step AND speed = 0), x, y, and the x or y where it turns |
 
-So an enemy takes 17 bits and an empty slot nothing.
+So an enemy takes 17 bits and an empty slot nothing. With `ENABLE_DIAGONAL_ENEMS`, the second field has 2 bits, where 2 means both axes. Then the end has 8 bits, x and y. So an enemy takes 18 bits, or 22 if it uses both axes.
 
 ### Full screens
 

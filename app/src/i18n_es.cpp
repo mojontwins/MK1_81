@@ -528,6 +528,7 @@ const char *const I18N_ES [][2] = {
 	{"Inverse asterisk", "Asterisco inverso"},
 	{"Shots to kill an enemy", "Disparos para matar a un enemigo"},
 	{"Enemies", "Enemigos"},
+	{"Enemies which start and end in different rows and columns bounce in that rectangle", "Los enemigos que empiezan y acaban en filas y columnas distintas rebotan en ese rectángulo"},
 	{"Enemies come back when you enter the room again", "Los enemigos vuelven cuando entras otra vez en la pantalla"},
 	{"Enemies of type 5 fly to the player", "Los enemigos de tipo 5 vuelan hacia el jugador"},
 	{"Killed enemies come back as fanties. Needs ENABLE_FANTIES", "Los enemigos muertos vuelven como fanties. Necesita ENABLE_FANTIES"},

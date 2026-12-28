@@ -43,7 +43,7 @@ Choose a behaviour and click on the tiles. The right button takes the one a tile
 The map is then in `map/mapa.apor`. New games have it from the start. The first time you edit the map of a game with text files, they become `mapa.txt.old` and `enems.txt.old`.
 
 - Hotspots are 1 object, 2 key and 3 refill. One per room.
-- Enemies have three things you need: their type (1 to 3 enemies, 4 platform, 5 fanty), where they go, along one axis, and the speed `n`: 0 static, 1 slow, 2 normal, 4 fast. New ones have 0, so they do not move until you give them a speed. Three per room at most.
+- Enemies have three things you need: their type (1 to 3 enemies, 4 platform, 5 fanty), where they go, along one axis (or both, with `ENABLE_DIAGONAL_ENEMS`: the map shows the whole way), and the speed `n`: 0 static, 1 slow, 2 normal, 4 fast. New ones have 0, so they do not move until you give them a speed. Three per room at most.
 - Rooms are 8 tiles wide, or 15 or 16 with `ROOM_W`, in the configuration. The size of the map can be changed in the configuration or in Aportador, and the other follows. If the width changes, the rooms have other numbers: `SCR_INICIO` and `SCR_FIN` are changed for you, but not the ones in a script.
 - The tiles in Aportador are the ones you had when you opened it. Close it and open it again to see new ones.
 

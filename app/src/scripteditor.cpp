@@ -7,6 +7,7 @@
 #include "codetext.h"
 #include "json.h"
 #include "pane.h"
+#include "route.h"
 #include "tileview.h"
 #include "util.h"
 
@@ -741,7 +742,7 @@ public:
 			int ex = ox + e.x * px, ey = oy + e.y * px;
 			fl_color (e.type == 4 ? fl_rgb_color (30, 90, 200) : fl_rgb_color (200, 30, 30));
 			fl_line_style (FL_SOLID, 2);
-			fl_line (ex + px / 2, ey + px / 2, ox + e.x2 * px + px / 2, oy + e.y2 * px + px / 2);
+			drawRoute (e.x, e.y, e.x2, e.y2, ox + px / 2, oy + px / 2, px);
 			fl_rect (ex + 2, ey + 2, px - 3, px - 3);
 			fl_line_style (0);
 			fl_rectf (ex + 1, ey + 1, 11, 13);

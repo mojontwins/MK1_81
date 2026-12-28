@@ -163,9 +163,10 @@ A map uses tiles `0` to `9` and `A` to `V`, 0 to 31. **Keep to 0 to 15**: rooms 
     key X Y
     refill X Y
 
-- **Enemies**: three per room at most. They start at X1, Y1, go to X2, Y2 and come back, along one axis. `STEPS` is the steps they take per character: 1 is fast, and the default, 2 normal, 4 slow.
+- **Enemies**: three per room at most. They start at X1, Y1, go to X2, Y2 and come back, along one axis (or both, with `ENABLE_DIAGONAL_ENEMS`: see below). `STEPS` is the steps they take per character: 1 is fast, and the default, 2 normal, 4 slow.
   - Types 1, 2 and 3 hurt. The only difference is how they look.
   - Type 4 is a moving platform. Do not put it above row 1.
+  - With `ENABLE_DIAGONAL_ENEMS`, X and Y can both change. Each axis goes and comes back on its own, at the same speed. In a square, that is a diagonal; in any other rectangle, the enemy bounces inside it.
   - Type 5 is a fanty, which flies to the player. Needs `ENABLE_FANTIES`. Only X1, Y1 count.
 - **Object, key or refill**: one per room. It stands in the tile you say, so there should be floor under it.
 - **Locks**: put `F` in the map, closing a gap. The player opens it by touching it with a key.
@@ -262,6 +263,7 @@ All the ones you define have to be true at the same time.
 | `FAKE_SIDE_VIEW` | With the one before, the player only looks left and right |
 | `PLAYER_CAN_FIRE` | Shoot. In side view, set `BUTTON_JUMP` to `sp_UP`, or one key does both |
 | `MAX_BULLETS`, `ENEMS_LIFE_GAUGE` | Bullets at a time, and how many it takes to kill an enemy |
+| `ENABLE_DIAGONAL_ENEMS` | Enemies and platforms can move on both axes, bouncing in a rectangle |
 | `RESPAWN_ON_ENTER` | Enemies come back when you enter the room again |
 | `ENABLE_FANTIES` | Type 5 follows the player, through walls |
 | `RANDOM_RESPAWN` | Killed enemies come back as fanties. Needs the one before |

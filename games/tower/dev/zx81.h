@@ -633,6 +633,18 @@ void zx81_unpack_room (void) {
 			inc  de
 			djnz room_enem_field
 			pop  hl
+		#ifdef ENABLE_DIAGONAL_ENEMS
+				push hl                     // On both axes, there is another end
+				ld   hl, -5
+				add  hl, de
+				bit  1, (hl)
+				pop  hl
+				jr   z, room_enem_straight
+				ld   a, 0x10
+				call ult_bits
+				ld   (de), a
+			.room_enem_straight
+		#endif
 			inc  de
 			inc  de
 			ld   a, c                       // Keep the bits not read yet
@@ -643,10 +655,15 @@ void zx81_unpack_room (void) {
 
 			// Type, vertical, mask, x, y, end: 3, 1, 2, 3 (4 in wide rooms), 4 and 4 bits
 		.room_enem_marks
-		#if ROOM_W == 8
-				defb 0x20, 0x80, 0x40, 0x20, 0x10, 0x10
+		#ifdef ENABLE_DIAGONAL_ENEMS
+				defb 0x20, 0x40, 0x40       // The second one is 2 = both axes
 		#else
-				defb 0x20, 0x80, 0x40, 0x10, 0x10, 0x10
+				defb 0x20, 0x80, 0x40
+		#endif
+		#if ROOM_W == 8
+				defb 0x20, 0x10, 0x10
+		#else
+				defb 0x10, 0x10, 0x10
 		#endif
 	#endasm
 }

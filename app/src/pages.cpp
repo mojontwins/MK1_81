@@ -5,6 +5,7 @@
 #include "files.h"
 #include "i18n.h"
 #include "look.h"
+#include "route.h"
 
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
@@ -324,7 +325,7 @@ struct MapPage::View : public Fl_Widget {
 				fl_color (e.type == 4 ? fl_rgb_color (30, 90, 200) : fl_rgb_color (200, 30, 30));
 				fl_line_style (FL_SOLID, 2);
 				bool moves = e.speed > 0 && (e.x1 != e.x2 || e.y1 != e.y2);
-				if (moves) fl_line (mx (e.x1), my (e.y1), mx (e.x2), my (e.y2));
+				if (moves) drawRoute (e.x1, e.y1, e.x2, e.y2, mx (0), my (0), px);
 				fl_pie (mx (e.x1) - r, my (e.y1) - r, 2 * r, 2 * r, 0, 360);
 				if (moves) fl_rect (mx (e.x2) - r / 2 - 1, my (e.y2) - r / 2 - 1, r + 2, r + 2);
 				if (px >= 16) {

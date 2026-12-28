@@ -50,7 +50,7 @@ END
 SAME = "PLAYER:18 GPX GPY N_PANT CAM_Y MAINCOUNTER PLAYING ENEMS:24 HS_T HS_X HS_Y HUD_TEXT:10 SEED:2 FANTIES:24 EN_LIFE:3 PK_LEFT TA_N UPD_END:0 FLAGS:16 MOVED_X MOVED_Y".split()
 
 
-def make(r, w, h, high, alone):
+def make(r, w, h, high, alone, diagonal):
 	"""Map, enemies and hotspots. alone: a room of 8 with walls, in a wide one"""
 	rooms, en, big = [], [], w if not alone else 8
 	for n in range(4):
@@ -65,6 +65,7 @@ def make(r, w, h, high, alone):
 		for _ in range(3):
 			x, y = r.randrange(1, big - 1), r.randrange(high)
 			x2, y2 = r.choice([(r.randrange(1, big - 1), y), (x, r.randrange(high))])
+			if diagonal and r.random() < .6: x2, y2 = r.randrange(1, big - 1), r.randrange(high)
 			en.append("enemy %d %d %d %d %d %d" % (r.choice([1, 2, 3, 4, 5]), x, y, x2, y2, r.choice([1, 2])))
 		rooms.append(t)
 
@@ -109,7 +110,7 @@ def picture(g, at, m, w, high):
 for seed in range(A, B):
 	r = random.Random(seed)
 	w, high = r.choice([(15, 10), (15, 12), (16, 10), (16, 12), (15, 16)])
-	on = [o for o in "PLAYER_PUSH_BOXES PLAYER_CAN_FIRE ENABLE_PICKUPS ENABLE_ANIMATED_TILES RESPAWN_ON_ENTER ACTIVATE_SCRIPTING".split() if r.random() < .6] + ["ENABLE_FANTIES"]
+	on = [o for o in "PLAYER_PUSH_BOXES PLAYER_CAN_FIRE ENABLE_PICKUPS ENABLE_ANIMATED_TILES RESPAWN_ON_ENTER ACTIVATE_SCRIPTING ENABLE_DIAGONAL_ENEMS".split() if r.random() < .6] + ["ENABLE_FANTIES"]
 	if seed % 2: on.append("PLAYER_MOGGY_STYLE")
 	values = {"ROOM_H": high, "PLAYER_LIFE": 99, "TILANIM_PERIOD": 16}
 	if "PLAYER_CAN_FIRE" in on: values.update(BUTTON_JUMP="sp_UP")
@@ -122,7 +123,7 @@ for seed in range(A, B):
 		g.name = "%s, seed %d" % (name, seed)
 		return g
 
-	text, en = make(r, w, high, high, True)
+	text, en = make(r, w, high, high, True, "ENABLE_DIAGONAL_ENEMS" in on)
 	a, b = build("normal", 8, (1, 4), text, en), build("wide", w, (1, 4), text, en)
 	diff = 0
 	# A fanty which gets to the right of the normal room stops there, and not in the wide one
@@ -141,7 +142,7 @@ for seed in range(A, B):
 		check(b.name, "picture of step %d. %s" % (n, bad), ok)
 		if diff: break
 
-	text, en = make(r, w, high, high, False)
+	text, en = make(r, w, high, high, False, "ENABLE_DIAGONAL_ENEMS" in on)
 	g = build("wide rooms", w, (2, 2), text, en)
 	seen = set()
 	for n in range(3, 400, 23):

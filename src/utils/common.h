@@ -153,6 +153,19 @@ static int config_default (const char *fn, const char *name, int missing) {
 	return value;
 }
 
+// Is there a #define of it, without // before?
+static int config_on (const char *fn, const char *name) {
+	int size, on = 0;
+	char *d = (char *) read_file (fn, &size), *t = d, *l, key [64];
+
+	while ((l = next_line (&t)) != NULL) {
+		on |= sscanf (l, " #define %63s", key) == 1 && !strcmp (key, name);
+	}
+
+	free (d);
+	return on;
+}
+
 static int config_value (const char *fn, const char *name) {
 	return config_default (fn, name, -1);
 }

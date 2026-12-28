@@ -19,7 +19,8 @@ static const char *help =
 	"       .txt  room N\n"
 	"             enemy TYPE X1 Y1 X2 Y2 [STEPS]   Starts at X1 Y1. STEPS per cell: 1, 2, 4\n"
 	"             object X Y | key X Y | refill X Y\n"
-	"             Tile coordinates.\n\n"
+	"             Tile coordinates. With ENABLE_DIAGONAL_ENEMS, X1 and X2 can be different,\n"
+	"             and Y1 and Y2 too.\n\n"
 	"MAP_W, MAP_H, ROOM_H, and room_w if it is there, are read from config.h.\n";
 
 #define MAX_ENEMS 3
@@ -33,6 +34,7 @@ typedef struct {
 static Enemy enems [MAX_ROOMS][MAX_ENEMS];
 static int n_enems [MAX_ROOMS];
 static int hotspots [MAX_ROOMS][3];     // Type, x, y
+static int diagonal;                    // ENABLE_DIAGONAL_ENEMS
 static int map_w, map_h, room_w, room_h, n_rooms;
 
 static void in_room (const char *where, int x, int y) {
@@ -48,8 +50,8 @@ static void add_enemy (const char *where, int n, int t, int x1, int y1, int x2, 
 		die ("%s: type %d, should be 1 to 7", where, t);
 	}
 
-	if (x1 != x2 && y1 != y2) {
-		die ("%s: enemies move along one axis only", where);
+	if (x1 != x2 && y1 != y2 && !diagonal) {
+		die ("%s: enemies move along one axis only, without ENABLE_DIAGONAL_ENEMS", where);
 	}
 
 	in_room (where, x1, y1);
@@ -408,7 +410,7 @@ static byte *read_apor (const char *fn, int *size) {
 }
 
 int main (int argc, char **argv) {
-	int size, i, n, x, y, w, bits, top = 0, n_en = 0, n_hot [4] = { 0, 0, 0, 0 }, n_locks = 0, total, locks;
+	int size, i, both, n, x, y, w, bits, top = 0, n_en = 0, n_hot [4] = { 0, 0, 0, 0 }, n_locks = 0, total, locks;
 	byte *d, *map, *data, *cells;
 	char *t, *l, what [32];
 	FILE *f;
@@ -426,6 +428,7 @@ int main (int argc, char **argv) {
 		die ("ROOM_H should be 6 to 16");
 	}
 
+	diagonal = config_on (argv [5], "ENABLE_DIAGONAL_ENEMS");
 	room_w = config_default (argv [5], "ROOM_W", 8);
 	if (room_w != 8 && room_w != 15 && room_w != 16) {
 		die ("ROOM_W should be 8, 15 or 16");
@@ -537,11 +540,17 @@ int main (int argc, char **argv) {
 		for (i = 0; i < n_enems [n]; i ++) {
 			e = &enems [n][i];
 			put_bits (&b, e->t, 3);
-			put_bits (&b, e->y1 != e->y2, 1);
+			both = e->y1 != e->y2 && e->x1 != e->x2;
+			put_bits (&b, both ? 2 : e->y1 != e->y2, diagonal ? 2 : 1);
 			put_bits (&b, e->mask, 2);
 			put_bits (&b, e->x1, room_w == 8 ? 3 : 4);
 			put_bits (&b, e->y1, 4);
-			put_bits (&b, e->y1 != e->y2 ? e->y2 : e->x2, 4);
+			if (both) {
+				put_bits (&b, e->x2, 4);
+				put_bits (&b, e->y2, 4);
+			} else {
+				put_bits (&b, e->y1 != e->y2 ? e->y2 : e->x2, 4);
+			}
 		}
 
 		size = (b.n + 7) / 8;

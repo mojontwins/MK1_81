@@ -535,14 +535,48 @@ void draw_scr (void) {
 			#endif
 		#endif
 
+		#ifdef ENABLE_DIAGONAL_ENEMS
+				ld   hl, _en_v
+				bit  1, (hl)
+				jr   z, room_enem_one_axis
+				ld   a, (_en_2)             // The vertical one goes to en_diag
+				add  a, a
+				add  a, a
+				ld   c, a
+				ld   a, (_en_y)
+				ld   b, a
+				ld   d, 1
+				ld   a, c
+				cp   b
+				jr   nc, room_enem_diag
+				ld   d, 255
+				ld   c, b
+				ld   b, a
+			.room_enem_diag
+				push de
+				call diag_addr
+				pop  de
+				ld   (hl), b
+				inc  hl
+				ld   (hl), c
+				inc  hl
+				ld   (hl), d
+			.room_enem_one_axis
+		#endif
+
 			ld   a, (_en_1)
 			add  a, a
 			add  a, a
 			ld   c, a                       // en_2
 			ld   hl, _en_x
 			ld   a, (_en_v)
-			or   a
-			jr   z, room_enem_axis
+		#ifdef ENABLE_DIAGONAL_ENEMS
+				dec  a
+				jr   nz, room_enem_axis
+		#else
+				or   a
+				jr   z, room_enem_axis
+		#endif
 			inc  hl
 		.room_enem_axis
 			ld   b, (hl)                    // en_1
@@ -564,7 +598,11 @@ void draw_scr (void) {
 			ld   a, (_enit)
 			inc  a
 			cp   MAX_ENEMS
-			jr   nz, room_enems
+		#ifdef ENABLE_DIAGONAL_ENEMS
+				jp   nz, room_enems
+		#else
+				jr   nz, room_enems
+		#endif
 
 			ld   a, SPR_HIDDEN
 			ld   (_sprites + SPR_SIZE + 2), a
@@ -1798,8 +1836,13 @@ void enem_dies (void) {
 				ld   a, 1
 				ld   (PL_POSSEE), a
 				ld   a, (_en_v)
-				or   a
-				ret  nz
+			#ifdef ENABLE_DIAGONAL_ENEMS
+					dec  a
+					ret  z
+			#else
+					or   a
+					ret  nz
+			#endif
 				ld   a, (_en_moved)
 				or   a
 				ret  z
@@ -2028,15 +2071,38 @@ void enem_touched (void) {
 				inc  b
 				inc  b
 			.obstacle_tile
-				srl  c
-				srl  c
-				ld   a, b
-				srl  a
-				srl  a
-				call attr_2
-				ld   a, l
-				and  8
-				ret  z
+			#ifdef ENABLE_DIAGONAL_ENEMS
+					push bc
+					call obstacle_at
+					pop  bc
+					jr   nz, obstacle_hit
+					ld   a, (_en_v)         // The other corner of that side
+					or   a
+					jr   z, obstacle_corner
+					inc  c
+					inc  c
+					inc  c
+					dec  b
+					dec  b
+					dec  b
+				.obstacle_corner
+					inc  b
+					inc  b
+					inc  b
+					call obstacle_at
+					ret  z
+				.obstacle_hit
+			#else
+					srl  c
+					srl  c
+					ld   a, b
+					srl  a
+					srl  a
+					call attr_2
+					ld   a, l
+					and  8
+					ret  z
+			#endif
 				ld   hl, _en_x
 				ld   a, (_en_v)
 				or   a
@@ -2060,8 +2126,54 @@ void enem_touched (void) {
 			.obstacle_waits
 				xor  a
 				ld   (_en_moved), a
+			#ifdef ENABLE_DIAGONAL_ENEMS
+					ret
+
+				.obstacle_at
+					srl  c
+					srl  c
+					ld   a, b
+					srl  a
+					srl  a
+					call attr_2
+					ld   a, l
+					and  8
+			#endif
 		#endasm
 	}
+#endif
+
+#ifdef ENABLE_DIAGONAL_ENEMS
+	#asm
+			// HL = en_diag [enit]. Keeps BC
+		.diag_addr
+			ld   a, (_enit)
+			ld   e, a
+			add  a, a
+			add  a, e
+			ld   e, a
+			ld   d, 0
+			ld   hl, _en_diag
+			add  hl, de
+			ret
+
+			// en_1, en_2, en_m <-> those in en_diag
+		.diag_swap
+			call diag_addr
+			ld   de, _en_1
+			ld   b, 3
+		.diag_swap_loop
+			ld   a, (de)
+			ld   c, (hl)
+			ld   (hl), a
+			ld   a, c
+			ld   (de), a
+			inc  hl
+			inc  de
+			djnz diag_swap_loop
+			ld   (_en_next), a
+			ret
+	#endasm
 #endif
 
 // Move the enemies, and see what they do to the player, who has moved already
@@ -2152,12 +2264,21 @@ void enems_move (void) {
 			ld   hl, _en_mask
 			and  (hl)
 			jr   nz, enems_touch
+
+		#ifdef ENABLE_DIAGONAL_ENEMS
+				ld   hl, enems_touch        // To come back there
+				push hl
+				ld   a, (_en_v)
+				cp   2
+				jr   z, enems_diagonal
+			.enems_one_axis
+		#endif
 			ld   a, (_en_2)
 			ld   c, a
 			ld   a, (_en_1)
 			ld   b, a
 			cp   c
-			jr   z, enems_touch
+			jr   z, enems_moved
 
 			ld   hl, _en_x
 			ld   a, (_en_v)
@@ -2182,6 +2303,33 @@ void enems_move (void) {
 
 		#ifdef PLAYER_PUSH_BOXES
 				call _enems_obstacle
+		#endif
+
+		.enems_moved
+		#ifdef ENABLE_DIAGONAL_ENEMS
+				ret
+
+				// The same, for each axis. The vertical one turns now
+			.enems_diagonal
+				call diag_swap
+				ld   a, 1
+				ld   (_en_v), a
+				call enems_one_axis
+				ld   hl, _en_moved
+				ld   a, (hl)
+				or   a
+				jr   z, enems_diag_same
+				ld   (hl), 0
+				ld   a, (_en_next)
+				ld   (_en_m), a
+			.enems_diag_same
+				call diag_swap
+				xor  a
+				ld   (_en_v), a
+				call enems_one_axis
+				ld   a, 2
+				ld   (_en_v), a
+				ret
 		#endif
 
 		.enems_touch

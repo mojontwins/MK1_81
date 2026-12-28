@@ -179,7 +179,7 @@ unsigned char room_flags [MAX_SCREENS];
 // Enemies of the room, 8 bytes each. One is copied to en_* to work with it.
 extern unsigned char enems [0];
 extern unsigned char en_t;              // Type. 0 = none
-extern unsigned char en_v;              // Moves vertically
+extern unsigned char en_v;              // Moves vertically. 2 = on both axes
 extern unsigned char en_mask;           // Moves when (en_ct & en_mask) == 0
 extern unsigned char en_x, en_y;        // Cells
 extern unsigned char en_1, en_2;        // Limits, cells
@@ -208,6 +208,14 @@ unsigned int en_spr;
 	._en_m
 		defb 0
 #endasm
+
+#ifdef ENABLE_DIAGONAL_ENEMS
+	// For each enemy: en_1, en_2 and en_m of its vertical movement, if it has both
+	#asm
+		._en_diag
+			defs 3 * 3
+	#endasm
+#endif
 
 #ifdef ENABLE_FANTIES
 	extern unsigned int fanties [0];    // For each enemy: x, vx, y, vy. 64 = 1 cell
