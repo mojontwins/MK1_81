@@ -111,7 +111,7 @@ You only pay for what the script uses: the interpreter is made for each game.
 
 | | Bytes |
 |---|---|
-| Everything scripting adds to `games/lamp` | 1,586 |
+| Everything scripting adds to `games/lamp` | 1,529 |
 | The interpreter | 420 |
 | The script | 164 |
 | Its texts | 172 |

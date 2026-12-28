@@ -33,7 +33,7 @@ Copy the folder `src` and give it the name of your game. Then, in the copy:
 
 It ends like this:
 
-      7580  free
+      9663  free
     Output: ../game.p
 
 Load `game.p` in the emulator. It starts by itself. Move with O and P, or 5 and 8. Jump with M, Q, SPACE, NEWLINE, 7 or 0; hold the key to jump higher. It has two rooms and two coins.
@@ -332,29 +332,29 @@ Read [the rules](engine.md#rules) before writing assembly.
 The end of each build is the memory report:
 
         125  system variables
-       9033  program, assets and variables, ends at $63C5
+       6188  program, assets and variables, ends at $58A8
        1585  room buffer / display file, at $790F
         192  stack
-       5449  free
+       8294  free
 
 If it does not fit, the build stops and says by how much. What things take:
 
 | | Bytes |
 |---|---|
-| Engine, with the default settings | About 6,000 |
+| Engine, with the default settings | About 4,000 |
 | A room, with its enemies | 25 on average, if it is 12 tiles high |
 | A tile or a sprite cell | 16 |
 | A full screen | 150 to 400 |
 | Room buffer | 132 per row of tiles in `ROOM_H`, and 1 |
-| Top view | 590 less than side view |
-| Firing | 680 |
-| Boxes | 630 |
-| Pick-ups | 440 |
-| Fanties | 380, and 100 more if they respawn |
-| Animated tiles | 360 |
+| Top view | 310 less than side view |
+| Firing | 300 |
+| Boxes | 210 |
+| Pick-ups | 240 |
+| Fanties | 270, and 60 more if they respawn |
+| Animated tiles | 140 |
 | Scripts | 1,000 to 1,500, and the script itself |
-| Jumping down, jetpac, wrap | 50 or less |
-| Leaving out keys | 190 less |
+| Jumping down, jetpac, wrap | 20 or less |
+| Leaving out keys | 80 less |
 
 Those of the options were measured one by one, and change a little with what else is on.
 

@@ -197,6 +197,17 @@ def boxes():
 
 
 @test
+def boxes_at_the_end():
+	"""With a box next to the end of its way, an enemy waits there: it does not go beyond"""
+	g = Game("boxes_end", "PLAYER_PUSH_BOXES", "PLAYER_NUM_OBJETOS", map=ROOM % "100E0001", enems="room 0\nenemy 1 5 10 4 10\n")
+	r = g.play(keys("6 100P 40"), *[("map_buff", 80 + x) for x in range(8)], ("enems", 3))
+	check(g.name, "the box is next to it", r[-1][4] == 14)
+	check(g.name, "the enemy stays between 16 and 20: %s" % sorted({s[8] for s in r}), all(16 <= s[8] <= 20 for s in r))
+	os.remove(TOP + "/demos/boxes_end.p")
+	return g
+
+
+@test
 def boxes_blocked():
 	"""Boxes stop at walls, at other boxes, and at hotspots"""
 	g = Game("boxes_blocked", "PLAYER_PUSH_BOXES", "PLAYER_NUM_OBJETOS", map=(ROOM % "100E0E01").replace("10000001\n100E", "10E00001\n100E", 1).replace("\n10000001\n10E", "\n13333001\n10E", 1), enems="")

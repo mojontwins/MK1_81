@@ -492,34 +492,62 @@ void zx81_update (void) {
 	#endasm
 }
 
-// Queue a tile change for the next zx81_update
-void zx81_set_tile (unsigned char x, unsigned char y, unsigned char t) {
-	#ifdef ACTIVATE_SCRIPTING
-		// The room has just been drawn, and there is nothing over it
-		if (sc_direct) {
-			_x = x; _y = y; _t = t;
-			#asm
-					ld   a, (__x)
-					ld   e, a
-					ld   a, (__y)
-					ld   d, a
-					ld   a, (__t)
-					call draw_tile
-			#endasm
-			return;
-		}
-	#endif
-
-	if (upd_n == UPD_MAX) {
-		zx81_update ();
+#ifdef ACTIVATE_SCRIPTING
+	// Queue a tile change for the next zx81_update. PRINT TILE in the scripts
+	void zx81_set_tile (unsigned char x, unsigned char y, unsigned char t) {
+		#asm
+				ld   hl, 2
+				add  hl, sp
+				ld   c, (hl)
+				inc  hl
+				inc  hl
+				ld   d, (hl)
+				inc  hl
+				inc  hl
+				ld   e, (hl)
+				jp   set_tile_do
+		#endasm
 	}
+#endif
 
-	rda = upd_n * 3;
-	upd [rda] = x;
-	upd [rda + 1] = y;
-	upd [rda + 2] = t;
-	upd_n ++;
-}
+#asm
+		// Queue a tile change for the next zx81_update. E = x, D = y, C = tile
+	.set_tile_do
+	#ifdef ACTIVATE_SCRIPTING
+			// The room has just been drawn, and there is nothing over it
+			ld   a, (_sc_direct)
+			or   a
+			ld   a, c
+			jp   nz, draw_tile
+	#endif
+		ld   a, (_upd_n)
+		cp   UPD_MAX
+		jr   nz, set_tile_room
+		push bc
+		push de
+		call _zx81_update
+		pop  de
+		pop  bc
+	.set_tile_room
+		ld   hl, _upd_n
+		ld   a, (hl)
+		inc  (hl)
+		ld   l, a
+		add  a, a
+		add  a, l
+		ld   l, a
+		ld   h, 0
+		push de
+		ld   de, _upd
+		add  hl, de
+		pop  de
+		ld   (hl), e
+		inc  hl
+		ld   (hl), d
+		inc  hl
+		ld   (hl), c
+		ret
+#endasm
 
 // Unpack room n_pant: tiles to map_buff, hotspot to hs_*, and enemies to enems as
 // type, vertical, mask, x, y, end (tiles). Those which are not there are not touched.

@@ -3,6 +3,30 @@
 
 // engine.h
 // Rooms, camera, player, enemies and hotspots.
+// Movement, collision and a few more come from MK1 v3.2, with other sizes.
+
+// In #asm, a value from config.h or definitions.h goes as 0 + VALUE: it may have
+// parentheses, and then the assembler would take it as an address.
+
+#asm
+		// From MK1. A = cells to HL = 64ths of a cell. Keeps BC, DE
+	.Ashl16_HL
+		ld   l, 0
+		ld   h, a
+		srl  h
+		rr   l
+		srl  h
+		rr   l
+		ret
+
+		// HL = room_flags [n_pant]. Keeps BC
+	.room_flag
+		ld   hl, (_n_pant)
+		ld   h, 0
+		ld   de, _room_flags
+		add  hl, de
+		ret
+#endasm
 
 // Behaviour at tile coordinates. Outside the room, 0
 unsigned char attr (unsigned char x, unsigned char y) {
@@ -13,6 +37,8 @@ unsigned char attr (unsigned char x, unsigned char y) {
 			inc  hl
 			inc  hl
 			ld   c, (hl)                    // x
+
+		.attr_2                             // From here, A = y, C = x. Keeps DE
 			ld   hl, 0
 			cp   ROOM_H
 			ret  nc
@@ -35,860 +61,1723 @@ unsigned char attr (unsigned char x, unsigned char y) {
 
 // Change a tile, on screen (next step) and in the room
 void set_map_tile (unsigned char x, unsigned char y, unsigned char t, unsigned char n) {
-	rdb = (y << 3) + x;
-	map_buff [rdb] = t;
-	map_attr [rdb] = n;
-	zx81_set_tile (x, y, t);
+	#asm
+			ld   hl, 2
+			add  hl, sp
+			ld   b, (hl)
+			inc  hl
+			inc  hl
+			ld   c, (hl)
+			inc  hl
+			inc  hl
+			ld   d, (hl)
+			inc  hl
+			inc  hl
+			ld   e, (hl)
+
+			// E = x, D = y, C = tile, B = behaviour
+		.set_map_tile_do
+			push de
+			ld   a, d
+			add  a, a
+			add  a, a
+			add  a, a
+			add  a, e
+			ld   e, a
+			ld   d, 0
+			ld   hl, _map_buff
+			add  hl, de
+			ld   (hl), c
+			ld   hl, _map_attr
+			add  hl, de
+			ld   (hl), b
+			pop  de
+			jp   set_tile_do
+
+			// Nothing in cx1, cy1
+		.clear_tile
+			ld   a, (_cx1)
+			ld   e, a
+			ld   a, (_cy1)
+			ld   d, a
+			xor  a
+
+			// Tile A at E = x, D = y, with its behaviour
+		.put_tile
+			ld   c, a
+			ld   b, 0
+			ld   hl, _comportamiento_tiles
+			add  hl, bc
+			ld   b, (hl)
+			jr   set_map_tile_do
+
+			// A = tile at cx1, cy1
+		.get_tile
+			ld   a, (_cy1)
+			add  a, a
+			add  a, a
+			add  a, a
+			ld   hl, _cx1
+			add  a, (hl)
+			ld   e, a
+			ld   d, 0
+			ld   hl, _map_buff
+			add  hl, de
+			ld   a, (hl)
+	#endasm
 }
 
 void adjust_camera (void) {
-	gpit = CAM_SPEED; while (gpit --) {
-		if (gpy < cam_y + CAM_TOP) { if (cam_y) cam_y --; }
-		else if (gpy > cam_y + CAM_BOTTOM) { if (cam_y < MAX_CAM_Y) cam_y ++; }
-	}
+	#asm
+			ld   hl, _cam_y
+			ld   b, CAM_SPEED
+		.camera_loop
+			ld   a, (_gpy)
+			sub  (hl)
+			jr   c, camera_up
+			cp   CAM_TOP
+			jr   c, camera_up
+			cp   CAM_BOTTOM + 1
+			jr   c, camera_next
+			ld   a, (hl)
+			cp   0 + MAX_CAM_Y
+			jr   nc, camera_next
+			inc  (hl)
+			jr   camera_next
+		.camera_up
+			ld   a, (hl)
+			or   a
+			jr   z, camera_next
+			dec  (hl)
+		.camera_next
+			djnz camera_loop
+	#endasm
 }
 
 // Camera on the player, at once
 void reset_camera (void) {
-	if (gpy < CAM_TOP) {
-		cam_y = 0;
-	} else {
-		cam_y = gpy - CAM_TOP;
-		if (cam_y > MAX_CAM_Y) {
-			cam_y = MAX_CAM_Y;
-		}
-	}
-}
-
-void player_to_cells (void) {
-	gpx = player.x >> 6;
-	gpy = player.y >> 6;
+	#asm
+			ld   a, (_gpy)
+			sub  CAM_TOP
+			jr   nc, camera_not_top
+			xor  a
+		.camera_not_top
+			cp   0 + MAX_CAM_Y
+			jr   c, camera_set
+			ld   a, 0 + MAX_CAM_Y
+		.camera_set
+			ld   (_cam_y), a
+	#endasm
 }
 
 void init_player (void) {
-	n_pant = SCR_INICIO;
-	x_pant = SCR_INICIO % MAP_W;
-	y_pant = SCR_INICIO / MAP_W;
-	player.x = PLAYER_INI_X << 8;
-	player.y = PLAYER_INI_Y << 8;
-	player.vx = player.vy = 0;
-	player.saltando = player.cont_salto = 0;
-	player.facing = 0;
-	player.possee = 1;
-	player.estado = EST_NORMAL;
-	player.ct_estado = 0;
-	player.life = PLAYER_LIFE;
-	player.objs = player.keys = player.pickups = 0;
-	player_to_cells ();
+	#asm
+			ld   a, 0 + SCR_INICIO
+			ld   (_n_pant), a
+			ld   b, 255                     // y_pant, x_pant = n_pant / MAP_W, n_pant % MAP_W
+		.init_room
+			inc  b
+			sub  0 + MAP_W
+			jr   nc, init_room
+			add  a, 0 + MAP_W
+			ld   (_x_pant), a
+			ld   a, b
+			ld   (_y_pant), a
+
+			ld   hl, _player
+			ld   de, _player + 1
+			ld   bc, 17
+			ld   (hl), b
+			ldir
+			ld   a, PLAYER_INI_X * 4
+			ld   (_gpx), a
+			call Ashl16_HL
+			ld   (PL_X), hl
+			ld   a, PLAYER_INI_Y * 4
+			ld   (_gpy), a
+			call Ashl16_HL
+			ld   (PL_Y), hl
+			ld   a, 1
+			ld   (PL_POSSEE), a
+			ld   a, PLAYER_LIFE
+			ld   (PL_LIFE), a
+	#endasm
 }
 
 #ifdef ENABLE_FANTIES
 	// Fanty enit starts at en_x, en_y, still
 	void fanty_init (void) {
-		rdx = enit << 2;
-		fanties [rdx] = en_x << 6;
-		fanties [rdx + 1] = 0;
-		fanties [rdx + 2] = en_y << 6;
-		fanties [rdx + 3] = 0;
+		#asm
+				call fanty_addr
+				ld   a, (_en_x)
+				call fanty_put
+				ld   a, (_en_y)
+			.fanty_put
+				push hl
+				call Ashl16_HL
+				ex   de, hl
+				pop  hl
+				ld   (hl), e
+				inc  hl
+				ld   (hl), d
+				inc  hl
+				xor  a
+				ld   (hl), a
+				inc  hl
+				ld   (hl), a
+				inc  hl
+				ret
+
+				// HL = fanties [enit]
+			.fanty_addr
+				ld   a, (_enit)
+				add  a, a
+				add  a, a
+				add  a, a
+				ld   e, a
+				ld   d, 0
+				ld   hl, _fanties
+				add  hl, de
+		#endasm
 	}
 #endif
 
+#ifdef ENABLE_ANIMATED_TILES
+	#asm
+			// Carry if tile A is animated. Keeps everything
+		.tile_animated
+			cp   ENABLE_ANIMATED_TILES
+			ccf
+			ret  nc
+			cp   TILE_BOX
+			ret  c
+			cp   TILE_HOTSPOTS + 3
+			ccf
+			ret
+	#endasm
+#endif
+
+#ifdef ENABLE_PICKUPS
+	#asm
+			// HL = room_pickups [n_pant]. Keeps BC, DE
+		.pickups_addr
+			push de
+			ld   hl, (_n_pant)
+			ld   h, 0
+			add  hl, hl
+			ld   de, _room_pickups
+			add  hl, de
+			pop  de
+			ret
+	#endasm
+#endif
+
 void draw_scr (void) {
-	zx81_forget ();
+	#asm
+			call _zx81_forget
+			xor  a
+			ld   (_enems), a
+			ld   (_enems + 8), a
+			ld   (_enems + 16), a
+			ld   (_hs_t), a
+			call _zx81_unpack_room
 
-	enems [0] = enems [8] = enems [16] = 0;
-	hs_t = 0;
-	zx81_unpack_room ();
-
-	rda = room_flags [n_pant];
-	#ifndef DEACTIVATE_KEYS
-		if (rda & ROOM_LOCK) {
-			zx81_no_lock ();
-		}
-	#endif
-
-	if (rda & ROOM_HOTSPOT) {
-		hs_t = 0;
-	}
-
-	if (hs_t) {
-		rdb = (hs_y << 3) + hs_x;
-		hs_under = map_buff [rdb];
-		map_buff [rdb] = TILE_HOTSPOTS + (hs_t == 3 ? 0 : hs_t);
-		hs_x = hs_x << 2;
-		hs_y = hs_y << 2;
-	}
-
-	#ifdef ENABLE_PICKUPS
-		pk_n = pk_left = 0;
-		gp_gen = 1;
-	#endif
-
-	#ifdef ENABLE_ANIMATED_TILES
-		ta_n = 0;
-	#endif
-
-	#if defined (ENABLE_PICKUPS) || defined (ENABLE_ANIMATED_TILES)
-		for (gpit = 0; gpit < ROOM_TILES; gpit ++) {
-			rdb = map_buff [gpit];
-			if (rdb) {
-				#ifdef ENABLE_PICKUPS
-					if ((comportamiento_tiles [rdb] & 64) && pk_n < PICKUPS_MAX) {
-						if (room_pickups [n_pant] & gp_gen) {
-							map_buff [gpit] = 0;
-							pk_p [pk_n] = 255;
-						} else {
-							pk_p [pk_n] = gpit;
-							pk_left ++;
-						}
-
-						pk_n ++;
-						gp_gen = gp_gen << 1;
-					}
-				#endif
-
-				#ifdef ENABLE_ANIMATED_TILES
-					if (rdb >= ENABLE_ANIMATED_TILES && (rdb < TILE_BOX || rdb > TILE_HOTSPOTS + 2) && ta_n < TILANIM_PERIOD) {
-						ta_p [ta_n] = gpit;
-						ta_n ++;
-					}
-				#endif
-			}
-		}
-	#endif
-
-	// From tiles to cells. en_1 = where it ends, en_1 and en_2 in order
-	rdc = 1;
-	for (enit = 0; enit < MAX_ENEMS; enit ++) {
-		enems_get ();
-
-		#ifndef RESPAWN_ON_ENTER
-			if (rda & rdc) {
-				#ifdef RANDOM_RESPAWN
-					if (en_t && en_t != EN_PLATFORM) {
-						en_t = EN_DEAD;
-					}
-				#else
-					en_t = 0;
-				#endif
-			}
-
-			rdc = rdc << 1;
+			call room_flag
+			ld   a, (hl)
+			ld   (_rda), a
+		#ifndef DEACTIVATE_KEYS
+				and  ROOM_LOCK
+				call nz, _zx81_no_lock
+				ld   a, (_rda)
 		#endif
 
-		en_x = en_x << 2;
-		en_y = en_y << 2;
-		en_2 = en_1 << 2;
+			and  ROOM_HOTSPOT
+			ld   hl, _hs_t
+			jr   z, room_hs
+			ld   (hl), 0
+		.room_hs
+			ld   a, (hl)
+			or   a
+			jr   z, room_hs_done
+			cp   3
+			jr   nz, room_hs_tile
+			xor  a                          // Refills are the first
+		.room_hs_tile
+			add  a, TILE_HOTSPOTS
+			ld   c, a
+			ld   hl, _hs_y
+			ld   a, (hl)
+			add  a, a
+			add  a, a
+			ld   (hl), a                    // In cells
+			add  a, a
+			ld   hl, _hs_x
+			add  a, (hl)
+			sla  (hl)
+			sla  (hl)
+			ld   e, a
+			ld   d, 0
+			ld   hl, _map_buff
+			add  hl, de
+			ld   a, (hl)
+			ld   (_hs_under), a
+			ld   (hl), c
+		.room_hs_done
+
+		#if defined (ENABLE_PICKUPS) || defined (ENABLE_ANIMATED_TILES)
+				xor  a
+			#ifdef ENABLE_PICKUPS
+					ld   (_pk_n), a
+					ld   (_pk_left), a
+					ld   hl, 1
+					ld   (_gp_gen), hl
+			#endif
+			#ifdef ENABLE_ANIMATED_TILES
+					ld   (_ta_n), a
+			#endif
+				ld   hl, _map_buff
+			.room_tiles
+				ld   (_gpit), a
+				ld   a, (hl)
+				or   a
+				jr   z, room_tiles_next
+				ld   c, a
+
+			#ifdef ENABLE_PICKUPS
+					push hl
+					ld   b, 0
+					ld   hl, _comportamiento_tiles
+					add  hl, bc
+					bit  6, (hl)
+					pop  hl
+					jr   z, room_pickup_done
+					ld   a, (_pk_n)
+					cp   PICKUPS_MAX
+					jr   nc, room_pickup_done
+					push hl
+					call pickups_addr           // Got already?
+					ld   de, (_gp_gen)
+					ld   a, (hl)
+					and  e
+					ld   e, a
+					inc  hl
+					ld   a, (hl)
+					and  d
+					or   e
+					pop  hl
+					ld   a, 255
+					jr   z, room_pickup_there
+					ld   (hl), 0
+					jr   room_pickup_put
+				.room_pickup_there
+					ld   de, _pk_left
+					ld   a, (de)
+					inc  a
+					ld   (de), a
+					ld   a, (_gpit)
+				.room_pickup_put
+					push hl
+					ld   hl, _pk_n
+					ld   e, (hl)
+					inc  (hl)
+					ld   d, 0
+					ld   hl, _pk_p
+					add  hl, de
+					ld   (hl), a
+					ld   hl, (_gp_gen)
+					add  hl, hl
+					ld   (_gp_gen), hl
+					pop  hl
+				.room_pickup_done
+			#endif
+
+			#ifdef ENABLE_ANIMATED_TILES
+					ld   a, c
+					call tile_animated
+					jr   nc, room_tiles_next
+					ld   a, (_ta_n)
+					cp   0 + TILANIM_PERIOD
+					jr   nc, room_tiles_next
+					push hl
+					ld   e, a
+					inc  a
+					ld   (_ta_n), a
+					ld   d, 0
+					ld   hl, _ta_p
+					add  hl, de
+					ld   a, (_gpit)
+					ld   (hl), a
+					pop  hl
+			#endif
+
+			.room_tiles_next
+				inc  hl
+				ld   a, (_gpit)
+				inc  a
+				cp   0 + ROOM_TILES
+				jr   nz, room_tiles
+		#endif
+
+			// From tiles to cells. en_1 = where it ends, en_1 and en_2 in order
+			xor  a
+		.room_enems
+			ld   (_enit), a
+			call _enems_get
+
+		#ifndef RESPAWN_ON_ENTER
+				ld   hl, _rda               // Killed?
+				srl  (hl)
+				jr   nc, room_enem_alive
+			#ifdef RANDOM_RESPAWN
+					ld   a, (_en_t)
+					or   a
+					jr   z, room_enem_alive
+					cp   EN_PLATFORM
+					jr   z, room_enem_alive
+					ld   a, EN_DEAD
+			#else
+					xor  a
+			#endif
+				ld   (_en_t), a
+			.room_enem_alive
+		#endif
+
+			ld   hl, _en_x
+			sla  (hl)
+			sla  (hl)
+			inc  hl
+			sla  (hl)
+			sla  (hl)
 
 		#ifdef ENABLE_FANTIES
-			fanty_init ();
+				call _fanty_init
 		#endif
 
 		#ifdef PLAYER_CAN_FIRE
 			#if ENEMS_LIFE_GAUGE > 1
-				en_life [enit] = ENEMS_LIFE_GAUGE;
+					ld   hl, (_enit)
+					ld   h, 0
+					ld   de, _en_life
+					add  hl, de
+					ld   (hl), ENEMS_LIFE_GAUGE
 			#endif
 		#endif
 
-		if (en_v) {
-			en_1 = en_y;
-		} else {
-			en_1 = en_x;
-		}
+			ld   a, (_en_1)
+			add  a, a
+			add  a, a
+			ld   c, a                       // en_2
+			ld   hl, _en_x
+			ld   a, (_en_v)
+			or   a
+			jr   z, room_enem_axis
+			inc  hl
+		.room_enem_axis
+			ld   b, (hl)                    // en_1
+			ld   d, 1                       // en_m
+			ld   a, c
+			cp   b
+			jr   nc, room_enem_sorted
+			ld   d, 255
+			ld   c, b
+			ld   b, a
+		.room_enem_sorted
+			ld   hl, _en_1
+			ld   (hl), b
+			inc  hl
+			ld   (hl), c
+			inc  hl
+			ld   (hl), d
+			call _enems_put
+			ld   a, (_enit)
+			inc  a
+			cp   MAX_ENEMS
+			jr   nz, room_enems
 
-		en_m = 1;
-		if (en_1 > en_2) {
-			en_m = 255;
-			rdb = en_1;
-			en_1 = en_2;
-			en_2 = rdb;
-		}
+			ld   a, SPR_HIDDEN
+			ld   (_sprites + 21 + 2), a
+			ld   (_sprites + 42 + 2), a
+			ld   (_sprites + 63 + 2), a
+			xor  a
+			ld   (_en_ct), a
 
-		enems_put ();
-		sprites [enit + 1].f = SPR_HIDDEN;
-	}
-
-	en_ct = 0;
-
-	zx81_draw_room ();
-	reset_camera ();
-	on_pant = n_pant;
-
-	#ifdef ENABLE_CUSTOM_CODE
-		entering_screen ();
-	#endif
-
-	#ifdef MSC_ENTERING
-		script_entering ();
-	#endif
+			call _zx81_draw_room
+			call _reset_camera
+			ld   a, (_n_pant)
+			ld   (_on_pant), a
+		#ifdef ENABLE_CUSTOM_CODE
+				call _entering_screen
+		#endif
+		#ifdef MSC_ENTERING
+				call _script_entering
+		#endif
+	#endasm
 }
 
 void player_hit (void) {
-	if (player.estado == EST_PARP) {
-		return;
-	}
+	#asm
+			ld   a, (PL_ESTADO)
+			cp   EST_PARP
+			ret  z
+			ld   hl, PL_LIFE
+			ld   a, (hl)
+			or   a
+			jr   z, hit_no_life
+			dec  (hl)
+		.hit_no_life
+			ld   a, EST_PARP
+			ld   (PL_ESTADO), a
+			ld   a, PLAYER_FLICKERS
+			ld   (PL_CT_ESTADO), a
+		#ifdef PLAYER_MOGGY_STYLE
+				ld   hl, (PL_VX)
+				call neg_hl
+				ld   (PL_VX), hl
+				ld   hl, (PL_VY)
+				call neg_hl
+				ld   (PL_VY), hl
+		#else
+				ld   hl, -PLAYER_MAX_VY_SALTANDO
+				ld   (PL_VY), hl
+				xor  a
+				ld   (PL_SALTANDO), a
+		#endif
+			ld   a, 1
+			ld   (_hud_dirty), a
+		#ifdef ENABLE_CUSTOM_CODE
+				jp   _player_was_hit
+		#else
+				ret
+		#endif
 
-	if (player.life) {
-		player.life --;
-	}
-
-	player.estado = EST_PARP;
-	player.ct_estado = PLAYER_FLICKERS;
-	#ifdef PLAYER_MOGGY_STYLE
-		player.vx = -player.vx;
-		player.vy = -player.vy;
-	#else
-		player.vy = -PLAYER_MAX_VY_SALTANDO;
-		player.saltando = 0;
-	#endif
-	hud_dirty = 1;
-
-	#ifdef ENABLE_CUSTOM_CODE
-		player_was_hit ();
-	#endif
+		#ifdef PLAYER_MOGGY_STYLE
+			.neg_hl
+				xor  a
+				sub  l
+				ld   l, a
+				sbc  a, a
+				sub  h
+				ld   h, a
+		#endif
+	#endasm
 }
 
 #ifndef DEACTIVATE_KEYS
 	// Open tile cx1, cy1 if it is a lock and there are keys
 	void open_lock (void) {
-		if (player.keys && map_buff [(cy1 << 3) + cx1] == TILE_LOCK) {
-			player.keys --;
-			room_flags [n_pant] |= ROOM_LOCK;
-			set_map_tile (cx1, cy1, 0, comportamiento_tiles [0]);
-			hud_dirty = 1;
-		}
+		#asm
+				ld   a, (PL_KEYS)
+				or   a
+				ret  z
+				call get_tile
+				cp   TILE_LOCK
+				ret  nz
+				ld   hl, PL_KEYS
+				dec  (hl)
+				call room_flag
+				ld   a, (hl)
+				or   ROOM_LOCK
+				ld   (hl), a
+				ld   a, 1
+				ld   (_hud_dirty), a
+				jp   clear_tile
+		#endasm
 	}
 #endif
 
 #ifdef PLAYER_PUSH_BOXES
 	// If there is a box in tile cx1, cy1, move it to rdx, rdy, if there is nothing
 	void push_box (void) {
-		if (map_buff [(cy1 << 3) + cx1] != TILE_BOX || rdx >= ROOM_W || rdy >= ROOM_H) {
-			return;
-		}
+		#asm
+				call get_tile
+				cp   TILE_BOX
+				ret  nz
+				ld   a, (_rdy)
+				cp   ROOM_H
+				ret  nc
+				add  a, a
+				add  a, a
+				ld   d, a                       // DE = its cells
+				ld   a, (_rdx)
+				cp   ROOM_W
+				ret  nc
+				add  a, a
+				add  a, a
+				ld   e, a
 
-		rda = (rdy << 3) + rdx;
-		if (map_attr [rda] || map_buff [rda] >= TILE_HOTSPOTS) {
-			return;
-		}
+				// Not over an enemy
+				ld   hl, _enems
+				ld   b, MAX_ENEMS
+			.push_enems
+				ld   a, (hl)
+				dec  a                          // 0 is none
+				cp   EN_BOOM - 1
+				push hl
+				jr   nc, push_enems_next
+				inc  hl
+				inc  hl
+				inc  hl
+				ld   a, (hl)
+				add  a, 3
+				sub  e
+				cp   7
+				jr   nc, push_enems_next
+				inc  hl
+				ld   a, (hl)
+				add  a, 3
+				sub  d
+				cp   7
+				jr   nc, push_enems_next
+				pop  hl
+				ret
+			.push_enems_next
+				pop  hl
+				ld   a, b                       // += 8
+				ld   bc, 8
+				add  hl, bc
+				ld   b, a
+				djnz push_enems
 
-		// Not over an enemy
-		for (gpit = 0; gpit < 8 * MAX_ENEMS; gpit += 8) {
-			if (enems [gpit] && enems [gpit] < EN_BOOM) {
-				rda = enems [gpit + 3] + 3 - (rdx << 2);
-				rdb = enems [gpit + 4] + 3 - (rdy << 2);
-				if (rda < 7 && rdb < 7) {
-					return;
-				}
-			}
-		}
+				srl  e
+				srl  e
+				ld   a, d
+				add  a, a
+				add  a, e
+				ld   e, a
+				ld   d, 0
+				ld   hl, _map_attr
+				add  hl, de
+				ld   a, (hl)
+				or   a
+				ret  nz
+				ld   hl, _map_buff
+				add  hl, de
+				ld   a, (hl)
+				cp   TILE_HOTSPOTS
+				ret  nc
 
-		#ifdef MSC_TILE_PUSHED
-			sc_pushed = 1;
-			moved_tile = map_buff [(rdy << 3) + rdx];
-			moved_x = rdx;
-			moved_y = rdy;
-		#endif
+			#ifdef MSC_TILE_PUSHED
+					ld   (_moved_tile), a
+					ld   a, (_rdx)
+					ld   (_moved_x), a
+					ld   a, (_rdy)
+					ld   (_moved_y), a
+					ld   a, 1
+					ld   (_sc_pushed), a
+			#endif
 
-		set_map_tile (cx1, cy1, 0, comportamiento_tiles [0]);
-		set_map_tile (rdx, rdy, TILE_BOX, comportamiento_tiles [TILE_BOX]);
+				call clear_tile
+				ld   a, (_rdx)
+				ld   e, a
+				ld   a, (_rdy)
+				ld   d, a
+				ld   a, TILE_BOX
+				jp   put_tile
+		#endasm
 	}
 #endif
 
 #ifdef PLAYER_CAN_FIRE
 	void fire_bullet (void) {
-		for (gpit = 0; gpit < 8 * MAX_BULLETS; gpit += 8) {
-			if (bullets [gpit] == 0) {
-				rdx = gpx + 4;
-				rdy = gpy + PLAYER_BULLET_Y_OFFSET;
-				rda = PLAYER_BULLET_SPEED;
-				rdb = 0;
+		#asm
+				ld   hl, _bullets
+				ld   b, 0 + MAX_BULLETS
+				ld   de, 8
+			.fire_search
+				ld   a, (hl)
+				or   a
+				jr   z, fire_found
+				add  hl, de
+				djnz fire_search
+				ret
 
-				#ifdef PLAYER_MOGGY_STYLE
-					if (player.facing == 2) {
-						rdx = gpx - 1;
-						rda = -PLAYER_BULLET_SPEED;
-					} else if (player.facing) {
-						rdx = gpx + 1;
-						rda = 0;
-						if (player.facing == 4) {
-							rdy = gpy - 1;
-							rdb = -PLAYER_BULLET_SPEED;
-						} else {
-							rdy = gpy + 4;
-							rdb = PLAYER_BULLET_SPEED;
-						}
-					}
-				#else
-					if (player.facing) {
-						rdx = gpx - 1;
-						rda = -PLAYER_BULLET_SPEED;
-					}
-				#endif
+				// C, B = where. E, D = how it moves
+			.fire_found
+				ld   d, a
+				ld   e, a
+				ld   a, (_gpx)
+				ld   c, a
+				ld   a, (_gpy)
+				ld   b, a
+				ld   a, (PL_FACING)
+			#ifdef PLAYER_MOGGY_STYLE
+					cp   4
+					jr   c, fire_sideways
+					inc  c
+					cp   4
+					jr   nz, fire_down
+					dec  b
+					ld   d, -PLAYER_BULLET_SPEED
+					jr   fire_set
+				.fire_down
+					ld   a, b
+					add  a, 4
+					ld   b, a
+					ld   d, PLAYER_BULLET_SPEED
+					jr   fire_set
+				.fire_sideways
+			#endif
+				or   a
+				ld   a, b
+				ld   b, PLAYER_BULLET_Y_OFFSET
+				jr   nz, fire_left
+				inc  c
+				inc  c
+				inc  c
+				inc  c
+				ld   e, PLAYER_BULLET_SPEED
+				jr   fire_offset
+			.fire_left
+				dec  c
+				ld   e, -PLAYER_BULLET_SPEED
+			.fire_offset
+				add  a, b
+				ld   b, a
 
-				bullets [gpit] = 1;
-				bullets [gpit + 1] = rdx;
-				bullets [gpit + 2] = rdy;
-				bullets [gpit + 3] = rda;
-				bullets [gpit + 4] = rdb;
-				bullets_check ();
-				return;
-			}
-		}
-	}
+			.fire_set
+				ld   (hl), 1
+				push hl
+				inc  hl
+				ld   (hl), c
+				inc  hl
+				ld   (hl), b
+				inc  hl
+				ld   (hl), e
+				inc  hl
+				ld   (hl), d
+				pop  hl
 
-	// Bullet gpit at rdx, rdy is lost if it is out of the room or in an obstacle
-	void bullets_check (void) {
-		if (rdx >= 32 || rdy >= ROOM_ROWS || (attr (rdx >> 2, rdy >> 2) & 8)) {
-			bullets [gpit] = 0;
-		}
+				// Bullet HL at C, B is lost if it is out of the room or in an obstacle
+			.bullet_check
+				ld   a, c
+				cp   32
+				jr   nc, bullet_lost
+				ld   a, b
+				cp   0 + ROOM_ROWS
+				jr   nc, bullet_lost
+				srl  a
+				srl  a
+				srl  c
+				srl  c
+				push hl
+				call attr_2
+				ld   a, l
+				pop  hl
+				and  8
+				ret  z
+			.bullet_lost
+				ld   (hl), 0
+		#endasm
 	}
 
 	void bullets_move (void) {
-		for (gpit = 0; gpit < 8 * MAX_BULLETS; gpit += 8) {
-			if (bullets [gpit]) {
-				rdx = bullets [gpit + 1] + bullets [gpit + 3];
-				rdy = bullets [gpit + 2] + bullets [gpit + 4];
-				bullets [gpit + 1] = rdx;
-				bullets [gpit + 2] = rdy;
-				bullets_check ();
-			}
-		}
+		#asm
+				ld   hl, _bullets
+				ld   b, 0 + MAX_BULLETS
+			.bullets_loop
+				push bc
+				ld   a, (hl)
+				or   a
+				jr   z, bullets_next
+				push hl
+				inc  hl
+				ld   d, h
+				ld   e, l                       // -> x, y
+				ld   c, (hl)
+				inc  hl
+				ld   b, (hl)
+				inc  hl
+				ld   a, (hl)
+				add  a, c
+				ld   c, a
+				inc  hl
+				ld   a, (hl)
+				add  a, b
+				ld   b, a
+				ex   de, hl
+				ld   (hl), c
+				inc  hl
+				ld   (hl), b
+				pop  hl
+				call bullet_check
+			.bullets_next
+				ld   de, 8
+				add  hl, de
+				pop  bc
+				djnz bullets_loop
+		#endasm
 	}
 #endif
 
 #ifdef ENABLE_ANIMATED_TILES
 	// One tile per step at most, and only if there is nothing else to draw
 	void tilanims_do (void) {
-		rda = maincounter & (TILANIM_PERIOD - 1);
-		if (rda < ta_n && upd_n == 0) {
-			rda = ta_p [rda];
-			rdb = map_buff [rda];
-			// It may have become something else
-			if (rdb >= ENABLE_ANIMATED_TILES && (rdb < TILE_BOX || rdb > TILE_HOTSPOTS + 2)) {
-				rdb = rdb ^ 1;
-				_t = rdb;
-				set_map_tile (rda & 7, rda >> 3, _t, comportamiento_tiles [_t]);
-			}
-		}
+		#asm
+				ld   a, (_upd_n)
+				or   a
+				ret  nz
+				ld   a, (_maincounter)
+				and  0 + TILANIM_PERIOD - 1
+				ld   hl, _ta_n
+				cp   (hl)
+				ret  nc
+				ld   e, a
+				ld   d, 0
+				ld   hl, _ta_p
+				add  hl, de
+				ld   c, (hl)
+				ld   e, c
+				ld   hl, _map_buff
+				add  hl, de
+				ld   a, (hl)
+				call tile_animated              // It may have become something else
+				ret  nc
+				xor  1
+				ld   b, a
+				ld   a, c
+				and  7
+				ld   e, a
+				ld   a, c
+				rrca
+				rrca
+				rrca
+				and  31
+				ld   d, a
+				ld   a, b
+				jp   put_tile
+		#endasm
 	}
 #endif
 
 #ifdef ENABLE_PICKUPS
 	// The centre of the player is in tile cx1, cy1, which is a pick-up
 	void get_pickup (void) {
-		rda = (cy1 << 3) + cx1;
-		gp_gen = 1;
-		for (gpit = 0; gpit < pk_n; gpit ++) {
-			if (pk_p [gpit] == rda) {
-				pk_p [gpit] = 255;
-				pk_left --;
-				room_pickups [n_pant] |= gp_gen;
-			}
-
-			gp_gen = gp_gen << 1;
-		}
-
-		player.pickups ++;
-		set_map_tile (cx1, cy1, 0, comportamiento_tiles [0]);
-		hud_dirty = 1;
+		#asm
+				call get_tile
+				ld   c, e
+				ld   a, (_pk_n)
+				or   a
+				jr   z, pickup_done
+				ld   b, a
+				ld   de, 1                      // Its bit
+				ld   hl, _pk_p
+			.pickup_loop
+				ld   a, (hl)
+				cp   c
+				jr   nz, pickup_next
+				ld   (hl), 255
+				push hl
+				call pickups_addr
+				ld   a, (hl)
+				or   e
+				ld   (hl), a
+				inc  hl
+				ld   a, (hl)
+				or   d
+				ld   (hl), a
+				ld   hl, _pk_left
+				dec  (hl)
+				pop  hl
+			.pickup_next
+				inc  hl
+				sla  e
+				rl   d
+				djnz pickup_loop
+			.pickup_done
+				ld   hl, PL_PICKUPS
+				inc  (hl)
+				ld   a, 1
+				ld   (_hud_dirty), a
+				jp   clear_tile
+		#endasm
 	}
 #endif
+
+#asm
+		// These come from MK1, for both axes
+
+		// A = attr (cx1, cy1) | attr (cx2, cy2). Keeps DE
+	.row_attr                               // With cy1 = cy2 = A
+		ld   (_cy1), a
+		ld   (_cy2), a
+	.cm_two_points
+		ld   a, (_cx1)
+		ld   c, a
+		ld   a, (_cy1)
+		call attr_2
+		push hl
+		ld   a, (_cx2)
+		ld   c, a
+		ld   a, (_cy2)
+		call attr_2
+		ld   a, l
+		pop  hl
+		or   l
+		ret
+
+		// cx1, cx2 = columns of the player
+	.player_cols
+		ld   a, (_gpx)
+		inc  a
+		ld   b, a
+		srl  a
+		srl  a
+		ld   (_cx1), a
+		ld   a, b
+		inc  a
+		srl  a
+		srl  a
+		ld   (_cx2), a
+		ret
+
+		// HL = HL or DE, what is nearer 0. DE has the sign of the limit
+	.limit_neg
+		bit  7, h
+		ret  z
+		or   a
+		sbc  hl, de
+		add  hl, de
+		ret  nc
+		ex   de, hl
+		ret
+	.limit_pos
+		bit  7, h
+		ret  nz
+		or   a
+		sbc  hl, de
+		add  hl, de
+		ret  c
+		ex   de, hl
+		ret
+
+		// HL = speed, with key E of pad0 to go back, D to go on, or friction if there
+		// is none. Returns A = 1 back, 2 on, 0 none
+	.axis_speed
+		ld   a, (_pad0)
+		ld   b, a
+		and  e
+		jr   z, axis_back
+		ld   a, b
+		and  d
+		jr   z, axis_on
+		ld   a, h
+		or   l
+		ret  z
+		bit  7, h
+		jr   nz, axis_friction
+		ld   de, -PLAYER_RX
+		add  hl, de
+		bit  7, h
+		jr   nz, axis_still
+		xor  a
+		ret
+	.axis_friction
+		ld   de, PLAYER_RX
+		add  hl, de
+		xor  a
+		bit  7, h
+		ret  nz
+	.axis_still
+		ld   hl, 0
+		xor  a
+		ret
+	.axis_back
+		ld   de, -PLAYER_AX
+		add  hl, de
+		ld   de, -PLAYER_MAX_VX
+		call limit_neg
+		ld   a, 1
+		ret
+	.axis_on
+		ld   de, PLAYER_AX
+		add  hl, de
+		ld   de, PLAYER_MAX_VX
+		call limit_pos
+		ld   a, 2
+		ret
+
+		// HL = position HL + speed DE, from 0 to BC. A = in cells. Keeps DE
+	.axis_move
+		add  hl, de
+		bit  7, h
+		jr   z, axis_not_0
+		ld   hl, 0
+	.axis_not_0
+		or   a
+		sbc  hl, bc
+		add  hl, bc
+		jr   c, axis_cells
+		ld   h, b
+		ld   l, c
+	.axis_cells
+		ld   b, h
+		ld   a, l
+		rla
+		rl   b
+		rla
+		rl   b
+		ld   a, b
+		ret
+
+		// The side which goes first, with position A and speed D: A = its tile,
+		// E = the next one, D = where to stop, from its first cell
+	.axis_side
+		inc  a
+		bit  7, d
+		ld   de, 0x03FF
+		jr   nz, axis_side_tile
+		inc  a
+		ld   de, 0xFD01
+	.axis_side_tile
+		srl  a
+		srl  a
+		ld   b, a
+		add  a, e
+		ld   e, a
+		ld   a, b
+		ret
+#endasm
 
 #ifdef PLAYER_MOGGY_STYLE
 	// Vertical axis in top view, as the horizontal one. The box is 2x2 cells,
 	// in the middle of the player
 	void move_vertical (void) {
-		if ((pad0 & sp_UP) == 0) {
+		#asm
+				ld   hl, (PL_VY)
+				ld   de, sp_DOWN * 256 + sp_UP
+				call axis_speed
+				ld   (PL_VY), hl
 			#ifndef FAKE_SIDE_VIEW
-				player.facing = 4;
+					or   a
+					jr   z, vert_facing
+					add  a, a                   // 4 up, 6 down
+					add  a, 2
+					ld   (PL_FACING), a
+				.vert_facing
 			#endif
-			player.vy -= PLAYER_AX;
-			if (player.vy < -PLAYER_MAX_VX) {
-				player.vy = -PLAYER_MAX_VX;
-			}
-		} else if ((pad0 & sp_DOWN) == 0) {
-			#ifndef FAKE_SIDE_VIEW
-				player.facing = 6;
+
+				ex   de, hl
+				ld   hl, (PL_Y)
+				ld   bc, 0 + MAX_GPY * 64
+				call axis_move
+				ld   (PL_Y), hl
+				ld   (_gpy), a
+
+				ld   a, d
+				or   e
+				ret  z
+				call player_cols
+				ld   a, (_gpy)
+				call axis_side
+				ld   b, a
+				ld   a, e
+				ld   (_rdy), a
+				ld   a, b
+				call row_attr
+				and  8
+				ret  z
+				ld   a, (_cy1)
+				add  a, a
+				add  a, a
+				add  a, d
+				ld   (_gpy), a
+				call Ashl16_HL
+				ld   (PL_Y), hl
+				ld   hl, 0
+				ld   (PL_VY), hl
+
+			#ifndef DEACTIVATE_KEYS
+					call _open_lock
+					ld   hl, _cx1
+					ld   a, (_cx2)
+					cp   (hl)
+					ld   (hl), a
+					call nz, _open_lock
 			#endif
-			player.vy += PLAYER_AX;
-			if (player.vy > PLAYER_MAX_VX) {
-				player.vy = PLAYER_MAX_VX;
-			}
-		} else if (player.vy > 0) {
-			player.vy -= PLAYER_RX;
-			if (player.vy < 0) {
-				player.vy = 0;
-			}
-		} else if (player.vy < 0) {
-			player.vy += PLAYER_RX;
-			if (player.vy > 0) {
-				player.vy = 0;
-			}
-		}
 
-		player.y += player.vy;
-		if (player.y < 0) {
-			player.y = 0;
-		}
-
-		if (player.y > MAX_GPY * 64) {
-			player.y = MAX_GPY * 64;
-		}
-
-		gpy = player.y >> 6;
-
-		if (player.vy) {
-			cx1 = (gpx + 1) >> 2;
-			cx2 = (gpx + 2) >> 2;
-			if (player.vy < 0) {
-				cy1 = (gpy + 1) >> 2;
-				rdy = cy1 - 1;
-			} else {
-				cy1 = (gpy + 2) >> 2;
-				rdy = cy1 + 1;
-			}
-
-			if ((attr (cx1, cy1) | attr (cx2, cy1)) & 8) {
-				if (player.vy < 0) {
-					gpy = (cy1 << 2) + 3;
-				} else {
-					gpy = (cy1 << 2) - 3;
-				}
-
-				player.vy = 0;
-				player.y = gpy << 6;
-
-				#ifndef DEACTIVATE_KEYS
-					open_lock ();
-					if (cx1 != cx2) {
-						rdc = cx1;
-						cx1 = cx2;
-						open_lock ();
-						cx1 = rdc;
-					}
-				#endif
-
-				#ifdef PLAYER_PUSH_BOXES
-					cx1 = (gpx + 2) >> 2;
-					rdx = cx1;
-					push_box ();
-				#endif
-			}
-		}
+			#ifdef PLAYER_PUSH_BOXES
+					ld   a, (_gpx)
+					add  a, 2
+					srl  a
+					srl  a
+					ld   (_cx1), a
+					ld   (_rdx), a
+					jp   _push_box
+			#endif
+		#endasm
 	}
 #else
 	// Vertical axis in side view
 	void move_vertical (void) {
-		feet = gpy + 4;
+		#asm
+				ld   a, (_gpy)
+				add  a, 4
+				ld   (_feet), a
+				ld   hl, (PL_VY)
 
-		#ifdef PLAYER_HAS_JETPAC
-			if ((pad0 & BUTTON_JUMP) != BUTTON_JUMP) {
-				player.vy -= PLAYER_INCR_JETPAC;
-				if (player.vy < -PLAYER_MAX_VY_JETPAC - PLAYER_G) {
-					player.vy = -PLAYER_MAX_VY_JETPAC - PLAYER_G;
-				}
-			}
-		#endif
+			#ifdef PLAYER_HAS_JETPAC
+					ld   a, (_pad0)
+					and  0 + BUTTON_JUMP
+					cp   0 + BUTTON_JUMP
+					jr   z, vert_jetpac
+					ld   de, -PLAYER_INCR_JETPAC
+					add  hl, de
+					ld   de, -PLAYER_MAX_VY_JETPAC - PLAYER_G
+					call limit_neg
+				.vert_jetpac
+			#endif
 
-		#ifdef PLAYER_HAS_JUMP
-			if ((pad0 & BUTTON_JUMP) != BUTTON_JUMP) {
-				if (player.saltando == 0) {
-					if (player.possee) {
-						player.saltando = 1;
-						player.cont_salto = 0;
-						player.vy = -PLAYER_VY_INICIAL_SALTO;
-					}
-				} else if (player.cont_salto < PLAYER_JUMP_STEPS) {
-					player.vy -= PLAYER_INCR_SALTO;
-					if (player.vy < -PLAYER_MAX_VY_SALTANDO) {
-						player.vy = -PLAYER_MAX_VY_SALTANDO;
-					}
+			#ifdef PLAYER_HAS_JUMP
+					ld   a, (_pad0)
+					and  0 + BUTTON_JUMP
+					cp   0 + BUTTON_JUMP
+					jr   z, jump_not_pressed
+					ld   a, (PL_SALTANDO)
+					or   a
+					jr   nz, jump_goes_on
+					ld   a, (PL_POSSEE)
+					or   a
+					jr   z, jump_done
+					ld   hl, 1                  // saltando = 1, cont_salto = 0
+					ld   (PL_SALTANDO), hl
+					ld   hl, -PLAYER_VY_INICIAL_SALTO
+					jr   jump_done
+				.jump_goes_on
+					ld   a, (PL_CONT_SALTO)
+					cp   PLAYER_JUMP_STEPS
+					jr   nc, jump_done
+					inc  a
+					ld   (PL_CONT_SALTO), a
+					ld   de, -PLAYER_INCR_SALTO
+					add  hl, de
+					ld   de, -PLAYER_MAX_VY_SALTANDO
+					call limit_neg
+					jr   jump_done
+				.jump_not_pressed
+					xor  a
+					ld   (PL_SALTANDO), a
+				.jump_done
+			#endif
 
-					player.cont_salto ++;
-				}
-			} else {
-				player.saltando = 0;
-			}
-		#endif
+				ld   de, PLAYER_G
+				add  hl, de
+				ld   de, PLAYER_MAX_VY_CAYENDO
+				call limit_pos
+				ld   (PL_VY), hl
 
-		player.vy += PLAYER_G;
-		if (player.vy > PLAYER_MAX_VY_CAYENDO) {
-			player.vy = PLAYER_MAX_VY_CAYENDO;
-		}
+				ex   de, hl
+				ld   hl, (PL_Y)
+				ld   bc, 0 + MAX_GPY * 64
+				call axis_move
+				ld   (PL_Y), hl
+				ld   (_gpy), a
 
-		player.y += player.vy;
-		if (player.y < 0) {
-			player.y = 0;
-		}
+				call player_cols
+				xor  a
+				ld   (PL_POSSEE), a
+				ld   a, (_gpy)
+				bit  7, d
+				jr   z, vert_down
 
-		if (player.y > MAX_GPY * 64) {
-			player.y = MAX_GPY * 64;
-		}
+				// Going up
+				srl  a
+				srl  a
+				call row_attr
+				and  8
+				ret  z
+				ld   a, PLAYER_JUMP_STEPS
+				ld   (PL_CONT_SALTO), a
+				ld   a, (_cy1)
+				inc  a
+				add  a, a
+				add  a, a
+				ld   (_gpy), a
 
-		gpy = player.y >> 6;
+				// Stop at A
+			.vert_stop
+				call Ashl16_HL
+				ld   (PL_Y), hl
+				ld   hl, 0
+				ld   (PL_VY), hl
+				ret
 
-		cx1 = (gpx + 1) >> 2;
-		cx2 = (gpx + 2) >> 2;
-		player.possee = 0;
+			.vert_down
+				and  3
+				jr   z, vert_aligned
+				ld   a, (_gpy)                  // Partly into the next row of tiles
+				add  a, 3
+				srl  a
+				srl  a
+				call row_attr
+				bit  3, a
+				jr   nz, vert_lands
+				and  4
+				ret  z
+				ld   a, (_feet)
+				dec  a
+				srl  a
+				srl  a
+				ld   hl, _cy1
+				cp   (hl)
+				ret  nc
+			.vert_lands
+				ld   a, (_gpy)
+				and  0xFC
+				ld   (_gpy), a
 
-		if (player.vy < 0) {
-			cy1 = gpy >> 2;
-			if ((attr (cx1, cy1) | attr (cx2, cy1)) & 8) {
-				player.vy = 0;
-				player.cont_salto = PLAYER_JUMP_STEPS;
-				gpy = (cy1 + 1) << 2;
-				player.y = gpy << 6;
-			}
-		} else {
-			if (gpy & 3) {
-				// Partly into the next row of tiles
-				cy1 = (gpy + 3) >> 2;
-				rda = attr (cx1, cy1) | attr (cx2, cy1);
-				if ((rda & 8) || ((rda & 4) && ((feet - 1) >> 2) < cy1)) {
-					gpy = (cy1 - 1) << 2;
-				}
-			}
-
-			if ((gpy & 3) == 0) {
 				// Aligned: what's under?
-				cy1 = (gpy >> 2) + 1;
-				rda = (attr (cx1, cy1) | attr (cx2, cy1)) & 12;
-				if (rda) {
-					player.possee = 1;
-				}
-
-				if (cy1 == ROOM_H && y_pant == MAP_H - 1) {
-					player.possee = 1;
-				}
-
-				if (player.possee) {
-					player.vy = 0;
-					player.y = gpy << 6;
-
-					#ifdef JUMP_DOWN_PLATFORM
-						// One cell into the platform, it does not stop the player any more
-						if (rda == 4 && (pad0 & sp_DOWN) == 0) {
-							player.possee = 0;
-							player.y += 64;
-							gpy ++;
-						}
-					#endif
-				}
-			}
-		}
+			.vert_aligned
+				ld   a, (_gpy)
+				srl  a
+				srl  a
+				inc  a
+				call row_attr
+				and  12
+				ld   c, a
+				jr   nz, vert_on
+				ld   a, (_cy1)
+				cp   ROOM_H
+				ret  nz
+				ld   a, (_y_pant)
+				cp   0 + MAP_H - 1
+				ret  nz
+			.vert_on
+			#ifdef JUMP_DOWN_PLATFORM
+					// One cell into the platform, it does not stop the player any more
+					ld   a, c
+					cp   4
+					jr   nz, vert_stays
+					ld   a, (_pad0)
+					and  sp_DOWN
+					jr   nz, vert_stays
+					ld   hl, _gpy
+					inc  (hl)
+					ld   a, (hl)
+					jr   vert_stop
+				.vert_stays
+			#endif
+				ld   a, 1
+				ld   (PL_POSSEE), a
+				ld   a, (_gpy)
+				jr   vert_stop
+		#endasm
 	}
 #endif
 
 // The player is 4x4 cells. It collides with a box two cells wide, in the middle:
 // columns gpx + 1 and gpx + 2. In side view, rows gpy to gpy + 3.
 void move (void) {
-	move_vertical ();
+	#asm
+			call _move_vertical
 
-	// Horizontal
+			// Horizontal
 
-	if ((pad0 & sp_LEFT) == 0) {
+			ld   hl, (PL_VX)
+			ld   de, sp_RIGHT * 256 + sp_LEFT
+			call axis_speed
+			ld   (PL_VX), hl
+			or   a
+			jr   z, horz_facing
+			dec  a
+			ld   a, 0                       // Right
+			jr   nz, horz_face
 		#ifdef PLAYER_MOGGY_STYLE
-			player.facing = 2;
+				ld   a, 2
 		#else
-			player.facing = 4;
+				ld   a, 4
 		#endif
-		player.vx -= PLAYER_AX;
-		if (player.vx < -PLAYER_MAX_VX) {
-			player.vx = -PLAYER_MAX_VX;
-		}
-	} else if ((pad0 & sp_RIGHT) == 0) {
-		player.facing = 0;
-		player.vx += PLAYER_AX;
-		if (player.vx > PLAYER_MAX_VX) {
-			player.vx = PLAYER_MAX_VX;
-		}
-	} else if (player.vx > 0) {
-		player.vx -= PLAYER_RX;
-		if (player.vx < 0) {
-			player.vx = 0;
-		}
-	} else if (player.vx < 0) {
-		player.vx += PLAYER_RX;
-		if (player.vx > 0) {
-			player.vx = 0;
-		}
-	}
+		.horz_face
+			ld   (PL_FACING), a
+		.horz_facing
 
-	player.x += player.vx;
-	if (player.x < 0) {
-		player.x = 0;
-	}
+			ex   de, hl
+			ld   hl, (PL_X)
+			ld   bc, 0 + MAX_GPX * 64
+			call axis_move
+			ld   (PL_X), hl
+			ld   (_gpx), a
 
-	if (player.x > MAX_GPX * 64) {
-		player.x = MAX_GPX * 64;
-	}
+			ld   c, a
+			ld   a, d
+			or   e
+			jr   z, horz_done
+			ld   a, c
+			call axis_side
+			ld   (_cx1), a
+			ld   (_cx2), a
+			ld   a, e
+			ld   (_rdx), a
+			ld   a, (_gpy)
+			ld   c, a
+			add  a, BOX_TOP
+			srl  a
+			srl  a
+			ld   (_cy1), a
+			ld   a, c
+			add  a, BOX_BOTTOM
+			srl  a
+			srl  a
+			ld   (_cy2), a
+			call cm_two_points
+			and  8
+			jr   z, horz_done
+			ld   a, (_cx1)
+			add  a, a
+			add  a, a
+			add  a, d
+			ld   (_gpx), a
+			call Ashl16_HL
+			ld   (PL_X), hl
+			ld   hl, 0
+			ld   (PL_VX), hl
 
-	gpx = player.x >> 6;
+		#ifndef DEACTIVATE_KEYS
+				call _open_lock
+				ld   hl, _cy1
+				ld   a, (_cy2)
+				cp   (hl)
+				ld   (hl), a
+				call nz, _open_lock
+		#endif
 
-	if (player.vx) {
-		cy1 = (gpy + BOX_TOP) >> 2;
-		cy2 = (gpy + BOX_BOTTOM) >> 2;
-		if (player.vx < 0) {
-			cx1 = (gpx + 1) >> 2;
-			rdx = cx1 - 1;
-		} else {
-			cx1 = (gpx + 2) >> 2;
-			rdx = cx1 + 1;
-		}
+		#ifdef PLAYER_PUSH_BOXES
+				ld   a, (_gpy)
+				add  a, 2
+				srl  a
+				srl  a
+				ld   (_cy1), a
+				ld   (_rdy), a
+				call _push_box
+		#endif
+		.horz_done
 
-		if ((attr (cx1, cy1) | attr (cx1, cy2)) & 8) {
-			if (player.vx < 0) {
-				gpx = (cx1 << 2) + 3;
-			} else {
-				gpx = (cx1 << 2) - 3;
-			}
+			// The tile in the centre
 
-			player.vx = 0;
-			player.x = gpx << 6;
+			ld   a, (_gpx)
+			add  a, 2
+			srl  a
+			srl  a
+			ld   (_cx1), a
+			ld   c, a
+			ld   a, (_gpy)
+			add  a, 2
+			srl  a
+			srl  a
+			ld   (_cy1), a
+		#if defined (ENABLE_PICKUPS) || !defined (DEACTIVATE_EVIL_TILE)
+				call attr_2
+				ld   a, l
+		#endif
 
-			#ifndef DEACTIVATE_KEYS
-				open_lock ();
-				if (cy1 != cy2) {
-					cy1 = cy2;
-					open_lock ();
-				}
-			#endif
+		#ifndef DEACTIVATE_EVIL_TILE
+				push af
+				rra
+				call c, _player_hit
+				pop  af
+		#endif
 
-			#ifdef PLAYER_PUSH_BOXES
-				cy1 = (gpy + 2) >> 2;
-				rdy = cy1;
-				push_box ();
-			#endif
-		}
-	}
+		#ifdef ENABLE_PICKUPS
+				and  64
+				call nz, _get_pickup
+		#endif
 
-	// The tile in the centre
-
-	cx1 = (gpx + 2) >> 2;
-	cy1 = (gpy + 2) >> 2;
-	#if defined (ENABLE_PICKUPS) || !defined (DEACTIVATE_EVIL_TILE)
-		rda = attr (cx1, cy1);
-	#endif
-
-	#ifndef DEACTIVATE_EVIL_TILE
-		if (rda & 1) {
-			player_hit ();
-		}
-	#endif
-
-	#ifdef ENABLE_PICKUPS
-		if (rda & 64) {
-			get_pickup ();
-		}
-	#endif
-
-	#ifdef PLAYER_CAN_FIRE
-		if ((pad_this_frame & BUTTON_FIRE) == 0) {
-			fire_bullet ();
-		}
-	#endif
+		#ifdef PLAYER_CAN_FIRE
+				ld   a, (_pad_this_frame)
+				and  0 + BUTTON_FIRE
+				call z, _fire_bullet
+		#endif
+	#endasm
 }
 
 // Cell of the spriteset
 // Side view: 0-3 facing right, 4-7 facing left. 0, 1, 2 walk, 3 air.
 // Top view: 0-1 right, 2-3 left, 4-5 up, 6-7 down
 void player_frame (void) {
-	#ifdef PLAYER_CUSTOM_FRAME
-		rda = player_custom_frame ();
-	#else
-		#ifdef PLAYER_MOGGY_STYLE
-			rda = player.facing;
-			if (player.vx || player.vy) {
-				rda += ((gpx + gpy) >> 1) & 1;
-			}
+	#asm
+		#ifdef PLAYER_CUSTOM_FRAME
+				call _player_custom_frame
+				ld   c, l
 		#else
-			if (player.possee == 0) {
-				rda = 3;
-			} else if (player.vx == 0) {
-				rda = 0;
-			} else {
-				rda = (gpx >> 1) & 3;
-				if (rda == 3) {
-					rda = 1;
-				}
-			}
-
-			rda += player.facing;
+				ld   c, 0
+			#ifdef PLAYER_MOGGY_STYLE
+					ld   hl, (PL_VX)
+					ld   a, h
+					or   l
+					ld   hl, (PL_VY)
+					or   h
+					or   l
+					jr   z, frame_set
+					ld   a, (_gpx)
+					ld   hl, _gpy
+					add  a, (hl)
+					rrca
+					and  1
+					ld   c, a
+			#else
+					ld   a, (PL_POSSEE)
+					or   a
+					ld   a, 3
+					jr   z, frame_is
+					ld   hl, (PL_VX)
+					ld   a, h
+					or   l
+					jr   z, frame_set
+					ld   a, (_gpx)
+					rrca
+					and  3
+					cp   3
+					jr   nz, frame_is
+					ld   a, 1
+				.frame_is
+					ld   c, a
+			#endif
+			.frame_set
+				ld   a, (PL_FACING)
+				add  a, c
+				ld   c, a
 		#endif
-	#endif
 
-	if (player.estado == EST_PARP) {
-		if (maincounter & 1) {
-			rda = SPR_HIDDEN;
-		}
+			ld   a, (PL_ESTADO)
+			cp   EST_PARP
+			jr   nz, frame_done
+			ld   a, (_maincounter)
+			rra
+			jr   nc, frame_shown
+			ld   c, SPR_HIDDEN
+		.frame_shown
+			ld   hl, PL_CT_ESTADO
+			dec  (hl)
+			jr   nz, frame_done
+			xor  a                          // EST_NORMAL
+			ld   (PL_ESTADO), a
+		.frame_done
 
-		player.ct_estado --;
-		if (player.ct_estado == 0) {
-			player.estado = EST_NORMAL;
-		}
-	}
-
-	sprites [SPR_PLAYER].x = gpx;
-	sprites [SPR_PLAYER].y = gpy;
-	sprites [SPR_PLAYER].f = rda;
+			ld   hl, _sprites               // SPR_PLAYER
+			ld   a, (_gpx)
+			ld   (hl), a
+			inc  hl
+			ld   a, (_gpy)
+			ld   (hl), a
+			inc  hl
+			ld   (hl), c
+	#endasm
 }
 
 // Leave the room when the player pushes against its limits
 void flick_screen (void) {
-	#ifdef PLAYER_WRAP_X
-		if (player.x == 0 && player.vx < 0) {
-			gpx = MAX_GPX;
-			player.x = MAX_GPX * 64;
-		} else if (player.x == MAX_GPX * 64 && player.vx > 0) {
-			gpx = 0;
-			player.x = 0;
-		}
-	#elif MAP_W > 1
-		if (player.x == 0 && player.vx < 0) {
-			if (x_pant
-			#ifdef ENABLE_CUSTOM_FLICK
-					&& flick_left ()
-			#endif
-				) {
-				x_pant --; n_pant --;
-				gpx = MAX_GPX;
-				player.x = MAX_GPX * 64;
-			}
-		} else if (player.x == MAX_GPX * 64 && player.vx > 0) {
-			if (x_pant < MAP_W - 1
-			#ifdef ENABLE_CUSTOM_FLICK
-					&& flick_right ()
-			#endif
-				) {
-				x_pant ++; n_pant ++;
-				gpx = 0;
-				player.x = 0;
-			}
-		}
-	#endif
+	#asm
+		#if defined (PLAYER_WRAP_X) || MAP_W > 1
+				ld   hl, (PL_X)
+				ld   de, (PL_VX)
+				ld   bc, 0 + MAX_GPX * 64
+				call at_limit
+				jr   z, flick_vert
+				jr   nc, flick_to_right
 
-	if (player.y == 0 && player.vy < 0) {
-		if (y_pant
-		#ifdef ENABLE_CUSTOM_FLICK
-				&& flick_up ()
+			#ifndef PLAYER_WRAP_X
+					ld   a, (_x_pant)
+					or   a
+					jr   z, flick_vert
+				#ifdef ENABLE_CUSTOM_FLICK
+						call _flick_left
+						ld   a, l
+						or   a
+						jr   z, flick_vert
+				#endif
+					ld   hl, _x_pant
+					dec  (hl)
+					ld   hl, _n_pant
+					dec  (hl)
+			#endif
+				ld   a, MAX_GPX
+				jr   flick_x
+
+			.flick_to_right
+			#ifndef PLAYER_WRAP_X
+					ld   a, (_x_pant)
+					cp   0 + MAP_W - 1
+					jr   nc, flick_vert
+				#ifdef ENABLE_CUSTOM_FLICK
+						call _flick_right
+						ld   a, l
+						or   a
+						jr   z, flick_vert
+				#endif
+					ld   hl, _x_pant
+					inc  (hl)
+					ld   hl, _n_pant
+					inc  (hl)
+			#endif
+				xor  a
+			.flick_x
+				ld   (_gpx), a
+				call Ashl16_HL
+				ld   (PL_X), hl
+			.flick_vert
 		#endif
-			) {
-			y_pant --; n_pant -= MAP_W;
-			gpy = MAX_GPY;
-			player.y = MAX_GPY * 64;
-			#ifndef PLAYER_MOGGY_STYLE
-				player.vy = -PLAYER_MAX_VY_SALTANDO;
-			#endif
-		} else {
-			player.vy = 0;
-		}
-	}
-	#if MAP_H > 1
-		else if (player.y == MAX_GPY * 64 && player.vy > 0) {
-			if (y_pant < MAP_H - 1
+
+			ld   hl, (PL_Y)
+			ld   de, (PL_VY)
+			ld   bc, 0 + MAX_GPY * 64
+			call at_limit
+			ret  z
+		#if MAP_H > 1
+				jr   nc, flick_to_bottom
+		#else
+				ret  nc
+		#endif
+
+			ld   hl, 0
+			ld   a, (_y_pant)
+			or   a
+			jr   z, flick_vy
+		#ifdef ENABLE_CUSTOM_FLICK
+				call _flick_up
+				ld   a, l
+				or   a
+				ld   hl, 0
+				jr   z, flick_vy
+		#endif
+			ld   hl, _y_pant
+			dec  (hl)
+			ld   a, (_n_pant)
+			sub  0 + MAP_W
+			ld   (_n_pant), a
+			ld   a, 0 + MAX_GPY
+			ld   (_gpy), a
+			ld   hl, 0 + MAX_GPY * 64
+			ld   (PL_Y), hl
+		#ifdef PLAYER_MOGGY_STYLE
+				ret
+		#else
+				ld   hl, -PLAYER_MAX_VY_SALTANDO
+		#endif
+		.flick_vy
+			ld   (PL_VY), hl
+			ret
+
+		#if MAP_H > 1
+			.flick_to_bottom
+				ld   a, (_y_pant)
+				cp   0 + MAP_H - 1
+				ret  nc
 			#ifdef ENABLE_CUSTOM_FLICK
-					&& flick_down ()
+					call _flick_down
+					ld   a, l
+					or   a
+					ret  z
 			#endif
-				) {
-				y_pant ++; n_pant += MAP_W;
-				gpy = 0;
-				player.y = 0;
-			}
-		}
-	#endif
+				ld   hl, _y_pant
+				inc  (hl)
+				ld   a, (_n_pant)
+				add  a, 0 + MAP_W
+				ld   (_n_pant), a
+				xor  a
+				ld   (_gpy), a
+				ld   h, a
+				ld   l, a
+				ld   (PL_Y), hl
+				ret
+		#endif
+
+			// Position HL, speed DE, highest position BC. Z = not leaving. If it is,
+			// carry = by 0, no carry = by BC
+		.at_limit
+			ld   a, h
+			or   l
+			jr   nz, at_limit_top
+			bit  7, d
+			ret  z
+			scf
+			ret
+		.at_limit_top
+			sbc  hl, bc
+			jr   nz, at_limit_no
+			ld   a, d
+			or   e
+			ret  z
+			bit  7, d
+			jr   nz, at_limit_no
+			or   a
+			ret
+		.at_limit_no
+			xor  a
+	#endasm
 }
 
 #ifndef PLAYER_MOGGY_STYLE
 	// Carry the player sideways, unless there's a wall
 	void platform_carries (void) {
-		cx1 = (en_m == 1 ? gpx + 3 : gpx) >> 2;
-		if (((attr (cx1, gpy >> 2) | attr (cx1, (gpy + 3) >> 2)) & 8) == 0) {
-			gpx += en_m;
-			if (gpx > MAX_GPX) {
-				gpx -= en_m;
-			}
-
-			player.x = gpx << 6;
-		}
+		#asm
+				ld   a, (_en_m)
+				dec  a
+				ld   a, (_gpx)
+				jr   nz, carry_left
+				add  a, 3
+			.carry_left
+				srl  a
+				srl  a
+				ld   (_cx1), a
+				ld   (_cx2), a
+				ld   a, (_gpy)
+				ld   b, a
+				srl  a
+				srl  a
+				ld   (_cy1), a
+				ld   a, b
+				add  a, 3
+				srl  a
+				srl  a
+				ld   (_cy2), a
+				call cm_two_points
+				and  8
+				ret  nz
+				ld   a, (_gpx)
+				ld   hl, _en_m
+				add  a, (hl)
+				cp   MAX_GPX + 1
+				jr   c, carry_set
+				ld   a, (_gpx)
+			.carry_set
+				ld   (_gpx), a
+				call Ashl16_HL
+				ld   (PL_X), hl
+		#endasm
 	}
 #endif
 
 void enem_dies (void) {
-	#ifdef MSC_KILLED
-		sc_killed ++;
-	#endif
-
-	#ifdef MSC_KILLS_ENEMY
-		script (SC_KILLS_ENEMY);
-	#endif
-
-	#ifndef RESPAWN_ON_ENTER
-		room_flags [n_pant] |= 1 << enit;
-	#endif
-	en_t = EN_BOOM;
-	en_m = 4;                           // Steps to show it
+	#asm
+		#ifdef MSC_KILLED
+				ld   hl, _sc_killed
+				inc  (hl)
+		#endif
+		#ifdef MSC_KILLS_ENEMY
+				ld   hl, SC_KILLS_ENEMY
+				call _script
+		#endif
+		#ifndef RESPAWN_ON_ENTER
+				ld   a, (_enit)
+				ld   b, a
+				inc  b
+				ld   a, 0x80
+			.dies_bit
+				rlca
+				djnz dies_bit
+				ld   b, a
+				call room_flag
+				ld   a, (hl)
+				or   b
+				ld   (hl), a
+		#endif
+			ld   a, EN_BOOM
+			ld   (_en_t), a
+			ld   a, 4                       // Steps to show it
+			ld   (_en_m), a
+	#endasm
 }
 
 #ifndef PLAYER_MOGGY_STYLE
 	// The player is over platform en_*, or under it: does it hold them?
 	void platform_do (void) {
-		// Not under its top before, and under it now (or was on it, and it has gone down)
-		if (player.vy >= 0 && feet <= en_old_y
-			&& (gpy + 4 >= en_y || (gpy + 5 == en_y && player.possee == 0))
-			) {
-			gpy = en_y - 4;
-			player.y = gpy << 6;
-			player.vy = 0;
-			player.possee = 1;
-			if (en_moved && en_v == 0) {
-				platform_carries ();
-			}
-		}
+		#asm
+				// Not under its top before, and under it now (or was on it, and it has gone down)
+				ld   a, (PL_VY + 1)
+				rla
+				ret  c
+				ld   hl, _feet
+				ld   a, (_en_old_y)
+				cp   (hl)
+				ret  c
+				ld   hl, _en_y
+				ld   a, (_gpy)
+				add  a, 4
+				cp   (hl)
+				jr   nc, platform_holds
+				inc  a
+				cp   (hl)
+				ret  nz
+				ld   a, (PL_POSSEE)
+				or   a
+				ret  nz
+			.platform_holds
+				ld   a, (hl)
+				sub  4
+				ld   (_gpy), a
+				call vert_stop
+				ld   a, 1
+				ld   (PL_POSSEE), a
+				ld   a, (_en_v)
+				or   a
+				ret  nz
+				ld   a, (_en_moved)
+				or   a
+				ret  z
+				jp   _platform_carries
+		#endasm
 	}
 #endif
 
 // The player touches enemy en_*
 void enem_touched (void) {
-	// Once per collision, not in every step of it
-	#ifdef MSC_ENEMY_TOUCHED
-		rda = maincounter - sc_touch [enit];
-		sc_touch [enit] = maincounter;
-		if (rda != 1) {
-			script (SC_ENEMY_TOUCHED);
-		}
-	#endif
-
-	#if defined (PLAYER_KILLS_ENEMIES) && !defined (PLAYER_MOGGY_STYLE)
-		if (player.vy > 0 && gpy < en_y
-		#ifdef PLAYER_MIN_KILLABLE
-				&& en_t >= PLAYER_MIN_KILLABLE
+	#asm
+		#ifdef MSC_ENEMY_TOUCHED
+				// Once per collision, not in every step of it
+				ld   hl, (_enit)
+				ld   h, 0
+				ld   de, _sc_touch
+				add  hl, de
+				ld   a, (_maincounter)
+				ld   b, a
+				sub  (hl)
+				ld   (hl), b
+				dec  a
+				ld   hl, SC_ENEMY_TOUCHED
+				call nz, _script
 		#endif
-			) {
-			enem_dies ();
-			player.vy = -PLAYER_MAX_VY_SALTANDO;
-			player.saltando = 1;
-			player.cont_salto = PLAYER_JUMP_STEPS;
-			return;
-		}
-	#endif
 
-	player_hit ();
+		#if defined (PLAYER_KILLS_ENEMIES) && !defined (PLAYER_MOGGY_STYLE)
+				ld   hl, (PL_VY)
+				ld   a, h
+				or   l
+				jp   z, _player_hit
+				bit  7, h
+				jp   nz, _player_hit
+				ld   a, (_gpy)
+				ld   hl, _en_y
+				cp   (hl)
+				jp   nc, _player_hit
+			#ifdef PLAYER_MIN_KILLABLE
+					ld   a, (_en_t)
+					cp   PLAYER_MIN_KILLABLE
+					jp   c, _player_hit
+			#endif
+				call _enem_dies
+				ld   hl, -PLAYER_MAX_VY_SALTANDO
+				ld   (PL_VY), hl
+				ld   hl, PLAYER_JUMP_STEPS * 256 + 1
+				ld   (PL_SALTANDO), hl
+		#else
+				jp   _player_hit
+		#endif
+	#endasm
 }
 
 #ifdef PLAYER_CAN_FIRE
 	// A bullet hits enemy en_*
 	void enem_shot (void) {
-		#if ENEMS_LIFE_GAUGE > 1
-			en_life [enit] --;
-			if (en_life [enit]) {
-				return;
-			}
-
-			en_life [enit] = ENEMS_LIFE_GAUGE;
-		#endif
-
-		enem_dies ();
+		#asm
+			#if ENEMS_LIFE_GAUGE > 1
+					ld   hl, (_enit)
+					ld   h, 0
+					ld   de, _en_life
+					add  hl, de
+					dec  (hl)
+					ret  nz
+					ld   (hl), ENEMS_LIFE_GAUGE
+			#endif
+				jp   _enem_dies
+		#endasm
 	}
 #endif
 
@@ -896,12 +1785,28 @@ void enem_touched (void) {
 	// Now and then, dead enemy enit comes back as a fanty, from the side which is
 	// farther from the player
 	void fanty_appears (void) {
-		if ((rand () & 63) == 0) {
-			en_t = EN_FANTY;
-			en_x = gpx < 14 ? MAX_GPX : 0;
-			en_y = cam_y + (rand () & 15);
-			fanty_init ();
-		}
+		#asm
+				call _rand
+				ld   a, l
+				and  63
+				ret  nz
+				ld   a, EN_FANTY
+				ld   (_en_t), a
+				ld   a, (_gpx)
+				cp   14
+				ld   a, MAX_GPX
+				jr   c, fanty_side
+				xor  a
+			.fanty_side
+				ld   (_en_x), a
+				call _rand
+				ld   a, l
+				and  15
+				ld   hl, _cam_y
+				add  a, (hl)
+				ld   (_en_y), a
+				jp   _fanty_init
+		#endasm
 	}
 #endif
 
@@ -909,14 +1814,7 @@ void enem_touched (void) {
 	// Fanty enit flies to the player
 	void fanty_do (void) {
 		#asm
-				ld   a, (_enit)
-				add  a, a
-				add  a, a
-				add  a, a
-				ld   c, a
-				ld   b, 0
-				ld   hl, _fanties
-				add  hl, bc
+				call fanty_addr
 				ld   de, (_player)              // player.x
 				ld   bc, MAX_GPX * 64
 				call fanty_axis
@@ -1017,43 +1915,89 @@ void enem_touched (void) {
 #endif
 
 #ifdef PLAYER_PUSH_BOXES
-	// Enemy en_* has just moved. If it is in an obstacle, back and turn around
+	// Enemy en_* has just moved. If it is in an obstacle, back and turn around,
+	// or wait there if that is the end of its way
 	void enems_obstacle (void) {
-		if (en_v) {
-			rdx = en_x >> 2;
-			rdy = (en_m == 1 ? en_y + 3 : en_y) >> 2;
-		} else {
-			rdx = (en_m == 1 ? en_x + 3 : en_x) >> 2;
-			rdy = en_y >> 2;
-		}
-
-		if (attr (rdx, rdy) & 8) {
-			if (en_v) {
-				en_y -= en_m;
-			} else {
-				en_x -= en_m;
-			}
-
-			en_next = -en_m;
-			en_moved = 0;
-			en_m = en_next;
-		}
+		#asm
+				ld   a, (_en_x)
+				ld   c, a
+				ld   a, (_en_y)
+				ld   b, a
+				ld   a, (_en_m)
+				dec  a
+				jr   nz, obstacle_tile          // Going back, this is the side
+				ld   a, (_en_v)
+				or   a
+				jr   nz, obstacle_vert
+				inc  c
+				inc  c
+				inc  c
+				jr   obstacle_tile
+			.obstacle_vert
+				inc  b
+				inc  b
+				inc  b
+			.obstacle_tile
+				srl  c
+				srl  c
+				ld   a, b
+				srl  a
+				srl  a
+				call attr_2
+				ld   a, l
+				and  8
+				ret  z
+				ld   hl, _en_x
+				ld   a, (_en_v)
+				or   a
+				jr   z, obstacle_back
+				inc  hl
+			.obstacle_back
+				ld   a, (_en_m)
+				neg
+				ld   b, a
+				add  a, (hl)
+				ld   (hl), a
+				ld   hl, _en_2                  // At the end of its way, it can't go back
+				bit  7, b
+				jr   z, obstacle_end
+				dec  hl                         // en_1
+			.obstacle_end
+				cp   (hl)
+				jr   z, obstacle_waits
+				ld   a, b
+				ld   (_en_m), a
+			.obstacle_waits
+				xor  a
+				ld   (_en_moved), a
+		#endasm
 	}
 #endif
 
 // Move the enemies, and see what they do to the player, who has moved already
 void enems_move (void) {
-	#ifdef ENABLE_FANTIES
-		fanty_a = FANTY_A;
-		fanty_na = -FANTY_A;
-		if (attr ((gpx + 2) >> 2, (gpy + 2) >> 2) & 2) {
-			// The player is hidden
-			fanty_a = -FANTY_A;
-			fanty_na = FANTY_A;
-		}
-	#endif
-
 	#asm
+		#ifdef ENABLE_FANTIES
+				ld   a, (_gpx)                  // Is the player hidden?
+				add  a, 2
+				srl  a
+				srl  a
+				ld   c, a
+				ld   a, (_gpy)
+				add  a, 2
+				srl  a
+				srl  a
+				call attr_2
+				bit  1, l
+				ld   hl, FANTY_A
+				ld   de, -FANTY_A
+				jr   z, enems_not_hidden
+				ex   de, hl
+			.enems_not_hidden
+				ld   (_fanty_a), hl
+				ld   (_fanty_na), de
+		#endif
+
 			ld   hl, _en_ct
 			inc  (hl)
 			ld   hl, _sprites + 21          // The first is the player
@@ -1272,47 +2216,74 @@ void enems_move (void) {
 
 // Get the hotspot if the player is over it
 void hotspots_do (void) {
-	if (hs_t == 0) {
-		return;
-	}
+	#asm
+			ld   a, (_hs_t)
+			or   a
+			ret  z
+			ld   hl, _gpx                   // Two cells or less, on both axes
+			ld   a, (_hs_x)
+			add  a, 2
+			sub  (hl)
+			cp   5
+			ret  nc
+			ld   hl, _gpy
+			ld   a, (_hs_y)
+			add  a, 2
+			sub  (hl)
+			cp   5
+			ret  nc
 
-	rdx = hs_x + 2 - gpx;
-	rdy = hs_y + 2 - gpy;
-	if (rdx > 4 || rdy > 4) {
-		return;
-	}
+			ld   a, (_hs_t)
+		#ifdef ACTIVATE_SCRIPTING
+				ld   (_hotspot_t), a
+		#endif
+		#ifndef DEACTIVATE_OBJECTS
+				ld   hl, PL_OBJS
+				cp   1
+				jr   z, hotspot_adds
+		#endif
+		#ifndef DEACTIVATE_KEYS
+				ld   hl, PL_KEYS
+				cp   2
+				jr   z, hotspot_adds
+		#endif
+			cp   3
+			jr   nz, hotspot_got
+			ld   hl, PL_LIFE
+			ld   a, (hl)
+			add  a, PLAYER_REFILL
+			ld   (hl), a
+			cp   PLAYER_LIFE
+			jr   c, hotspot_got
+			ld   (hl), PLAYER_LIFE
+			jr   hotspot_got
+		.hotspot_adds
+			inc  (hl)
+		.hotspot_got
 
-	#ifndef DEACTIVATE_OBJECTS
-		if (hs_t == 1) {
-			player.objs ++;
-		}
-	#endif
-
-	#ifndef DEACTIVATE_KEYS
-		if (hs_t == 2) {
-			player.keys ++;
-		}
-	#endif
-
-	if (hs_t == 3) {
-		player.life += PLAYER_REFILL;
-		if (player.life > PLAYER_LIFE) {
-			player.life = PLAYER_LIFE;
-		}
-	}
-
-	#ifdef ACTIVATE_SCRIPTING
-		hotspot_t = hs_t;
-	#endif
-
-	hs_t = 0;
-	room_flags [n_pant] |= ROOM_HOTSPOT;
-	set_map_tile (hs_x >> 2, hs_y >> 2, hs_under, comportamiento_tiles [hs_under]);
-	hud_dirty = 1;
-
-	#ifdef MSC_GOT_SOMETHING
-		script (SC_GOT_SOMETHING);
-	#endif
+			xor  a
+			ld   (_hs_t), a
+			inc  a
+			ld   (_hud_dirty), a
+			call room_flag
+			ld   a, (hl)
+			or   ROOM_HOTSPOT
+			ld   (hl), a
+			ld   a, (_hs_x)
+			srl  a
+			srl  a
+			ld   e, a
+			ld   a, (_hs_y)
+			srl  a
+			srl  a
+			ld   d, a
+			ld   a, (_hs_under)
+			call put_tile
+		#ifdef MSC_GOT_SOMETHING
+				ld   hl, SC_GOT_SOMETHING
+				call _script
+		#endif
+	#endasm
 }
 
 // Is the game won?
@@ -1348,56 +2319,58 @@ unsigned char win_condition (void) {
 	#endif
 }
 
-// Two digits, inverse, at position rda of the HUD
-void __FASTCALL__ hud_number (unsigned char n) {
+// The counters, all of them inverse, one after another. See HUD_* in definitions.h
+void draw_hud (void) {
 	#asm
-			ld   a, l
+			ld   hl, _hud_dirty
+			ld   a, (hl)
+			or   a
+			ret  z
+			ld   (hl), 0
+
+			ld   hl, _hud_text
+			ld   (hl), 0xB1                 // L
+			inc  hl
+			ld   a, (PL_LIFE)
+			call hud_number
+		#ifndef DEACTIVATE_OBJECTS
+				ld   a, (PL_OBJS)
+				ld   c, 0xB4                // O
+				call hud_counter
+		#endif
+		#ifndef DEACTIVATE_KEYS
+				ld   (hl), 0x80
+				inc  hl
+				ld   (hl), 0xB0             // K
+				inc  hl
+				ld   a, (PL_KEYS)
+				add  a, 0x9C
+				ld   (hl), a
+				inc  hl
+		#endif
+		#ifdef ENABLE_PICKUPS
+				ld   a, (PL_PICKUPS)
+				ld   c, 0xA8                // C
+				call hud_counter
+		#endif
+			ret
+
+			// Space, letter C, and A with two digits, at HL
+		.hud_counter
+			ld   (hl), 0x80
+			inc  hl
+			ld   (hl), c
+			inc  hl
+		.hud_number
 			ld   b, 0x9C - 1
 		.hud_tens
 			inc  b
 			sub  10
 			jr   nc, hud_tens
 			add  a, 10 + 0x9C
-			ld   c, a
-			ld   a, (_rda)
-			ld   e, a
-			ld   d, 0
-			ld   hl, _hud_text
-			add  hl, de
 			ld   (hl), b
 			inc  hl
-			ld   (hl), c
+			ld   (hl), a
+			inc  hl
 	#endasm
-}
-
-void draw_hud (void) {
-	if (hud_dirty == 0) {
-		return;
-	}
-
-	hud_dirty = 0;
-
-	hud_text [HUD_LIFE] = 0xB1;         // Inverse L
-	rda = HUD_LIFE + 1;
-	hud_number (player.life);
-
-	#ifndef DEACTIVATE_OBJECTS
-		hud_text [HUD_OBJECTS - 1] = 0x80;
-		hud_text [HUD_OBJECTS] = 0xB4;  // O
-		rda = HUD_OBJECTS + 1;
-		hud_number (player.objs);
-	#endif
-
-	#ifndef DEACTIVATE_KEYS
-		hud_text [HUD_KEYS - 1] = 0x80;
-		hud_text [HUD_KEYS] = 0xB0;     // K
-		hud_text [HUD_KEYS + 1] = 0x9C + player.keys;
-	#endif
-
-	#ifdef ENABLE_PICKUPS
-		hud_text [HUD_PICKUPS - 1] = 0x80;
-		hud_text [HUD_PICKUPS] = 0xA8;  // C
-		rda = HUD_PICKUPS + 1;
-		hud_number (player.pickups);
-	#endif
 }

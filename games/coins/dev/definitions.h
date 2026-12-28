@@ -111,6 +111,22 @@ typedef struct {
 
 INERCIA player;
 
+// The same, for the assembler
+#define PL_X                    _player
+#define PL_Y                    _player + 2
+#define PL_VX                   _player + 4
+#define PL_VY                   _player + 6
+#define PL_SALTANDO             _player + 8
+#define PL_CONT_SALTO           _player + 9
+#define PL_FACING               _player + 10
+#define PL_POSSEE               _player + 11
+#define PL_ESTADO               _player + 12
+#define PL_CT_ESTADO            _player + 13
+#define PL_LIFE                 _player + 14
+#define PL_OBJS                 _player + 15
+#define PL_KEYS                 _player + 16
+#define PL_PICKUPS              _player + 17
+
 unsigned char gpx, gpy;                 // Player position in cells
 unsigned char pad0;                     // Keys
 unsigned char pad_this_frame;           // Those pressed in this step, but not in the last one
@@ -214,6 +230,5 @@ void set_map_tile (unsigned char x, unsigned char y, unsigned char t, unsigned c
 unsigned char attr (unsigned char x, unsigned char y);
 
 // Used before they are defined
-void bullets_check (void);
 void player_frame (void);
 void fanty_init (void);

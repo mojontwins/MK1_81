@@ -24,19 +24,35 @@ The main loop calls it first and runs the game logic afterwards. Logic may take 
 | `zx81_update`, most in a game of the demo | 7,270 |
 | `zx81_update`, 4 sprites, HUD and 2 tile changes | 9,482 |
 | `zx81_update`, all the options below at once, 3 bullets | 10,543 |
-| Logic, player and 3 enemies | about 18,000 |
+| Logic, average step of `games/tower` | 7,200. It was 9,700 in 1.1, in C |
 
-With `STEP_FRAMES` 3, all of it fits at 50 Hz, with every option on. At 60 Hz the first two drawing cases fit. With three fanties, bullets, boxes, pick-ups and animated tiles together, some steps draw for too long there, which can flicker, and about one step in four takes 4 frames instead of 3.
+With `STEP_FRAMES` 3, all of it fits at 50 Hz, with every option on. At 60 Hz the first two drawing cases fit. With three fanties, bullets, boxes, pick-ups and animated tiles together, some steps draw for too long there, which can flicker, and about one step in five takes 4 frames instead of 3.
 
 Entering a room takes about 9 frames at 50 Hz.
 
 ### Rules
 
 - Do not write to the room buffer from game code. Use `set_map_tile (x, y, tile, behaviour)`: it updates `map_buff` and `map_attr`, and queues the drawing.
+- In `#asm`, write a value of `config.h` as `0 + VALUE`. If it has parentheses, the assembler would take it as an address.
 - Do not use `IX`, `IY`, `AF'`, `I` or `R`, and do not move data with `PUSH`, `POP` or `SP`. The display needs them.
 - Never put a character code with bit 6 set in the room buffer: the ZX81 executes it. The converters reject them.
 - `HALT` waits for one scanline, not for a frame. Use `zx81_wait (frames)`.
 - Do not change how long `_disp_top` takes. Vsync has to end when it does in the ROM, or the characters are shown one line off.
+
+### Routines for your assembly
+
+The engine is in assembly, except the main loop, the conditions to win and what is yours. These can be called from `#asm`:
+
+| | In | |
+|---|---|---|
+| `attr_2` | C = x, A = y, in tiles | L = behaviour, 0 out of the room. Keeps DE |
+| `put_tile` | E = x, D = y, A = tile | Changes it, with the behaviour of that tile |
+| `set_map_tile_do` | E = x, D = y, C = tile, B = behaviour | Changes it |
+| `cm_two_points` | `cx1`, `cy1`, `cx2`, `cy2` | A = the behaviours of both, together. Keeps DE |
+| `Ashl16_HL` | A = cells | HL = 64ths of a cell |
+| `room_flag` | | HL = what has happened in this room |
+
+The player is in `PL_X`, `PL_VX`, `PL_LIFE` and the rest. See `definitions.h`.
 
 ## Units
 
