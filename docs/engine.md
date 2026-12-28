@@ -4,7 +4,7 @@ How the engine works, for those who change it. To make a game, read the [manual]
 
 ## The display
 
-`zx81.h` is the only file that knows about the machine.
+`zx81.h` is the only file that knows about the machine, with `zx81_wide.h` for [wide rooms](#wide-rooms).
 
 The room buffer is a valid display file: a `$76`, then `ROOM_H * 4` rows of 32 characters, each ending in `$76`. To scroll, the engine points `D_FILE` to `buffer + 33 * cam_y`. Nothing is copied.
 
@@ -29,6 +29,24 @@ The main loop calls it first and runs the game logic afterwards. Logic may take 
 With `STEP_FRAMES` 3, all of it fits at 50 Hz, with every option on. At 60 Hz the first two drawing cases fit. With three fanties, bullets, boxes, pick-ups and animated tiles together, some steps draw for too long there, which can flicker, and about one step in five takes 4 frames instead of 3.
 
 Entering a room takes about 9 frames at 50 Hz.
+
+### Wide rooms
+
+With `ROOM_W` 15 or 16 in `config.h`, rooms are wider than the screen, and the camera also moves sideways. `zx81_wide.h` takes the place of part of `zx81.h`. Without `ROOM_W`, none of it is in the game.
+
+The display can't skip the end of a row, so there is no room buffer. There are two pictures of 32 x 24. In each step, all that the camera sees is drawn in the hidden one from `map_buff`, and then `D_FILE` changes to it. They take 1,592 bytes, whatever the size of the room, and tiles, sprites and counters are never seen half drawn.
+
+| Measured in `tools/emu`, with 3 enemies | T-states |
+|---|---|
+| Map, 32 x 24 | 29,300 |
+| Sprites | 4,600 |
+| Everything, at 50 Hz | 17 steps per second, as in normal rooms |
+| Everything, at 60 Hz | 13 steps per second |
+
+- `ROOM_W * ROOM_H` is 255 at most.
+- `cam_x` is the camera, and `CAM_LEFT` and `CAM_RIGHT` are as `CAM_TOP` and `CAM_BOTTOM`, 12 and 16 if they are not defined.
+- `zx81_print` writes in the cells of the screen, not of the room.
+- The next step draws everything again. `PRINT TILE`, in the scripts, changes `map_buff`.
 
 ### Rules
 
@@ -168,6 +186,7 @@ You need a ZX81 ROM, a C compiler and Python 3. Only the tests use Python. It bu
 |---|---|
 | `tests/test_core.py` | Has a separate model of the engine. It searches a way to win `games/coins` without being hit, plays it, and compares both in every step, at 50 and 60 Hz |
 | `tests/options.py` | Builds a small game for each option, plays it, checks what happens, and compares every character on screen with what should be there. Leaves the games in `demos/`. Add names, as in `boxes jetpac`, to run only those |
+| `tests/wide.py` | Random games, in normal and in wide rooms. Both have to do the same, and the picture has to be what the camera sees |
 | `tests/manual.py` | Follows the tutorial of the manual and wins the game |
 | `tools/emu/solve` | Finds a way to win `src`, `games/lamp` and `games/tower`, running the real program. See the [manual](manual.md#10-testing) |
 

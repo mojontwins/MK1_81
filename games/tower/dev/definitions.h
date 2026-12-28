@@ -8,19 +8,36 @@
 #define sp_RIGHT                0x08
 #define sp_FIRE                 0x80
 
-#define ROOM_W                  8
+#ifndef ROOM_W
+	#define ROOM_W              8
+#endif
 #define ROOM_TILES              (ROOM_W * ROOM_H)
 #define ROOM_ROWS               (ROOM_H * 4)
 #define MAX_SCREENS             (MAP_W * MAP_H)
 
 // Top left cell of the player: 0 to MAX_GPX, 0 to MAX_GPY
-#define MAX_GPX                 28
+#if ROOM_W == 8
+	#define MAX_GPX             28
+#elif ROOM_W == 15
+	#define MAX_GPX             56
+	#define MAX_CAM_X           28
+#elif ROOM_W == 16
+	#define MAX_GPX             60
+	#define MAX_CAM_X           32
+#else
+	#error ROOM_W should be 8, 15 or 16
+#endif
 #define MAX_GPY                 (ROOM_ROWS - 4)
 #define MAX_CAM_Y               (ROOM_ROWS - 24)
 
 // RAM from the top: stack, room buffer. The program must end before ROOM_BUFFER.
 #define STACK_SIZE              192
-#define ROOM_BUFFER_SIZE        (33 * ROOM_ROWS + 1)
+#if ROOM_W == 8
+	#define ROOM_BUFFER_SIZE    (33 * ROOM_ROWS + 1)
+#else
+	#define PIC_BYTES           796             // 33 * 24 + 1, and 3 more
+	#define ROOM_BUFFER_SIZE    (2 * PIC_BYTES) // Two pictures. See zx81_wide.h
+#endif
 #define ROOM_BUFFER             (32768 - STACK_SIZE - ROOM_BUFFER_SIZE)
 
 // Sprites
@@ -31,9 +48,17 @@
 typedef struct {
 	unsigned char x, y;                 // Cells, within the room
 	unsigned char f;                    // Cell in the spriteset or SPR_HIDDEN
-	unsigned int adr;                   // Where it was drawn. 0 = nowhere
-	unsigned char bg [16];              // What was there
+	#if ROOM_W == 8
+		unsigned int adr;               // Where it was drawn. 0 = nowhere
+		unsigned char bg [16];          // What was there
+	#endif
 } SPRITE;
+
+#if ROOM_W == 8
+	#define SPR_SIZE            21
+#else
+	#define SPR_SIZE            3
+#endif
 
 SPRITE sprites [SPR_MAX];
 
@@ -132,6 +157,15 @@ unsigned char pad0;                     // Keys
 unsigned char pad_this_frame;           // Those pressed in this step, but not in the last one
 unsigned char n_pant, on_pant, x_pant, y_pant;
 unsigned char cam_y;
+#if ROOM_W > 8
+	unsigned char cam_x;
+
+	// The camera moves when the player is out of these columns of the screen
+	#ifndef CAM_LEFT
+		#define CAM_LEFT        12
+		#define CAM_RIGHT       16
+	#endif
+#endif
 unsigned char playing;
 unsigned char success;
 unsigned char maincounter;

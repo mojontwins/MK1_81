@@ -10,7 +10,8 @@
 
 #define MAP_W                   2       // Map dimensions in rooms
 #define MAP_H                   1
-#define ROOM_H                  12      // Room height in tiles, 6 to 16. Width is always 8.
+#define ROOM_H                  12      // Room height in tiles, 6 to 16
+//#define ROOM_W                15      // Rooms wider than the screen, 15 or 16. If not defined, 8
 
 #define SCR_INICIO              0       // Initial room
 #define PLAYER_INI_X            1       // Initial tile coordinates

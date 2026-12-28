@@ -128,7 +128,7 @@ From here, `games/coins` has six rooms with a bit of everything, `games/tower` i
 
 ## 4. Rooms
 
-- All rooms are 8 tiles wide. `ROOM_H` is their height, 6 to 16 tiles, the same for all. The screen shows 6 at a time and scrolls.
+- Rooms are 8 tiles wide, unless you define [`ROOM_W`](engine.md#wide-rooms). `ROOM_H` is their height, 6 to 16 tiles, the same for all. The screen shows 6 at a time and scrolls.
 - The map is `MAP_W` x `MAP_H` rooms, in one text file. Spaces, `|` and `-` are ignored, and `;` starts a comment.
 - The player goes to the next room through any gap in the border. **Both rooms need the gap in the same place**, or he will appear inside a wall.
 - A `.map` file from Mappy also works. Change the name in `comp.bat` or `comp.sh`, and add `fixmappy` at the end of that line if Mappy added an empty tile at the start.

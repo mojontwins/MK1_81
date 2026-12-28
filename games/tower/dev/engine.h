@@ -42,9 +42,13 @@ unsigned char attr (unsigned char x, unsigned char y) {
 			ld   hl, 0
 			cp   ROOM_H
 			ret  nc
-			add  a, a
-			add  a, a
-			add  a, a
+		#if ROOM_W == 8
+				add  a, a
+				add  a, a
+				add  a, a
+		#else
+				call mul_w
+		#endif
 			ld   b, a
 			ld   a, c
 			cp   ROOM_W
@@ -79,9 +83,13 @@ void set_map_tile (unsigned char x, unsigned char y, unsigned char t, unsigned c
 		.set_map_tile_do
 			push de
 			ld   a, d
-			add  a, a
-			add  a, a
-			add  a, a
+		#if ROOM_W == 8
+				add  a, a
+				add  a, a
+				add  a, a
+		#else
+				call mul_w
+		#endif
 			add  a, e
 			ld   e, a
 			ld   d, 0
@@ -92,7 +100,11 @@ void set_map_tile (unsigned char x, unsigned char y, unsigned char t, unsigned c
 			add  hl, de
 			ld   (hl), b
 			pop  de
-			jp   set_tile_do
+		#if ROOM_W == 8
+				jp   set_tile_do
+		#else
+				ret
+		#endif
 
 			// Nothing in cx1, cy1
 		.clear_tile
@@ -114,9 +126,13 @@ void set_map_tile (unsigned char x, unsigned char y, unsigned char t, unsigned c
 			// A = tile at cx1, cy1
 		.get_tile
 			ld   a, (_cy1)
-			add  a, a
-			add  a, a
-			add  a, a
+		#if ROOM_W == 8
+				add  a, a
+				add  a, a
+				add  a, a
+		#else
+				call mul_w
+		#endif
 			ld   hl, _cx1
 			add  a, (hl)
 			ld   e, a
@@ -127,48 +143,98 @@ void set_map_tile (unsigned char x, unsigned char y, unsigned char t, unsigned c
 	#endasm
 }
 
-void adjust_camera (void) {
-	#asm
-			ld   hl, _cam_y
-			ld   b, CAM_SPEED
-		.camera_loop
-			ld   a, (_gpy)
-			sub  (hl)
-			jr   c, camera_up
-			cp   CAM_TOP
-			jr   c, camera_up
-			cp   CAM_BOTTOM + 1
-			jr   c, camera_next
-			ld   a, (hl)
-			cp   0 + MAX_CAM_Y
-			jr   nc, camera_next
-			inc  (hl)
-			jr   camera_next
-		.camera_up
-			ld   a, (hl)
-			or   a
-			jr   z, camera_next
-			dec  (hl)
-		.camera_next
-			djnz camera_loop
-	#endasm
-}
+#if ROOM_W == 8
+	void adjust_camera (void) {
+		#asm
+				ld   hl, _cam_y
+				ld   b, CAM_SPEED
+			.camera_loop
+				ld   a, (_gpy)
+				sub  (hl)
+				jr   c, camera_up
+				cp   CAM_TOP
+				jr   c, camera_up
+				cp   CAM_BOTTOM + 1
+				jr   c, camera_next
+				ld   a, (hl)
+				cp   0 + MAX_CAM_Y
+				jr   nc, camera_next
+				inc  (hl)
+				jr   camera_next
+			.camera_up
+				ld   a, (hl)
+				or   a
+				jr   z, camera_next
+				dec  (hl)
+			.camera_next
+				djnz camera_loop
+		#endasm
+	}
 
-// Camera on the player, at once
-void reset_camera (void) {
-	#asm
-			ld   a, (_gpy)
-			sub  CAM_TOP
-			jr   nc, camera_not_top
-			xor  a
-		.camera_not_top
-			cp   0 + MAX_CAM_Y
-			jr   c, camera_set
-			ld   a, 0 + MAX_CAM_Y
-		.camera_set
-			ld   (_cam_y), a
-	#endasm
-}
+	// Camera on the player, at once
+	void reset_camera (void) {
+		#asm
+				ld   a, (_gpy)
+				sub  CAM_TOP
+				jr   nc, camera_not_top
+				xor  a
+			.camera_not_top
+				cp   0 + MAX_CAM_Y
+				jr   c, camera_set
+				ld   a, 0 + MAX_CAM_Y
+			.camera_set
+				ld   (_cam_y), a
+		#endasm
+	}
+#else
+	void adjust_camera (void) {
+		#asm
+				ld   b, CAM_SPEED
+			.camera_loop
+				push bc
+				ld   hl, _cam_y
+				ld   a, (_gpy)
+				ld   bc, CAM_TOP * 256 + CAM_BOTTOM + 1
+				ld   d, 0 + MAX_CAM_Y
+				call camera_axis
+				ld   hl, _cam_x
+				ld   a, (_gpx)
+				ld   bc, CAM_LEFT * 256 + CAM_RIGHT + 1
+				ld   d, MAX_CAM_X
+				call camera_axis
+				pop  bc
+				djnz camera_loop
+				ret
+
+				// Camera (hl), from 0 to D, so that A is seen from B to C - 1
+			.camera_axis
+				sub  (hl)
+				jr   c, camera_back
+				cp   b
+				jr   c, camera_back
+				cp   c
+				ret  c
+				ld   a, (hl)
+				cp   d
+				ret  nc
+				inc  (hl)
+				ret
+			.camera_back
+				ld   a, (hl)
+				or   a
+				ret  z
+				dec  (hl)
+		#endasm
+	}
+
+	// Camera on the player, at once
+	void reset_camera (void) {
+		#asm
+				ld   b, 64
+				jr   camera_loop
+		#endasm
+	}
+#endif
 
 void init_player (void) {
 	#asm
@@ -307,10 +373,16 @@ void draw_scr (void) {
 			ld   c, a
 			ld   hl, _hs_y
 			ld   a, (hl)
-			add  a, a
-			add  a, a
-			ld   (hl), a                    // In cells
-			add  a, a
+		#if ROOM_W == 8
+				add  a, a
+				add  a, a
+				ld   (hl), a                // In cells
+				add  a, a
+		#else
+				sla  (hl)
+				sla  (hl)                   // In cells
+				call mul_w
+		#endif
 			ld   hl, _hs_x
 			add  a, (hl)
 			sla  (hl)
@@ -495,9 +567,9 @@ void draw_scr (void) {
 			jr   nz, room_enems
 
 			ld   a, SPR_HIDDEN
-			ld   (_sprites + 21 + 2), a
-			ld   (_sprites + 42 + 2), a
-			ld   (_sprites + 63 + 2), a
+			ld   (_sprites + SPR_SIZE + 2), a
+			ld   (_sprites + SPR_SIZE * 2 + 2), a
+			ld   (_sprites + SPR_SIZE * 3 + 2), a
 			xor  a
 			ld   (_en_ct), a
 
@@ -641,7 +713,13 @@ void player_hit (void) {
 				srl  e
 				srl  e
 				ld   a, d
-				add  a, a
+			#if ROOM_W == 8
+					add  a, a
+			#else
+					srl  a
+					srl  a
+					call mul_w
+			#endif
 				add  a, e
 				ld   e, a
 				ld   d, 0
@@ -750,7 +828,7 @@ void player_hit (void) {
 				// Bullet HL at C, B is lost if it is out of the room or in an obstacle
 			.bullet_check
 				ld   a, c
-				cp   32
+				cp   ROOM_W * 4
 				jr   nc, bullet_lost
 				ld   a, b
 				cp   0 + ROOM_ROWS
@@ -813,9 +891,11 @@ void player_hit (void) {
 	// One tile per step at most, and only if there is nothing else to draw
 	void tilanims_do (void) {
 		#asm
-				ld   a, (_upd_n)
-				or   a
-				ret  nz
+			#if ROOM_W == 8
+					ld   a, (_upd_n)
+					or   a
+					ret  nz
+			#endif
 				ld   a, (_maincounter)
 				and  0 + TILANIM_PERIOD - 1
 				ld   hl, _ta_n
@@ -835,14 +915,24 @@ void player_hit (void) {
 				xor  1
 				ld   b, a
 				ld   a, c
-				and  7
-				ld   e, a
-				ld   a, c
-				rrca
-				rrca
-				rrca
-				and  31
-				ld   d, a
+			#if ROOM_W == 8
+					and  7
+					ld   e, a
+					ld   a, c
+					rrca
+					rrca
+					rrca
+					and  31
+					ld   d, a
+			#else
+					ld   d, 255
+				.tilanims_row
+					inc  d
+					sub  ROOM_W
+					jr   nc, tilanims_row
+					add  a, ROOM_W
+					ld   e, a
+			#endif
 				ld   a, b
 				jp   put_tile
 		#endasm
@@ -1793,7 +1883,7 @@ void enem_touched (void) {
 				ld   a, EN_FANTY
 				ld   (_en_t), a
 				ld   a, (_gpx)
-				cp   14
+				cp   MAX_GPX / 2
 				ld   a, MAX_GPX
 				jr   c, fanty_side
 				xor  a
@@ -2000,7 +2090,7 @@ void enems_move (void) {
 
 			ld   hl, _en_ct
 			inc  (hl)
-			ld   hl, _sprites + 21          // The first is the player
+			ld   hl, _sprites + SPR_SIZE          // The first is the player
 			ld   (_en_spr), hl
 			xor  a
 
@@ -2204,7 +2294,7 @@ void enems_move (void) {
 
 		.enems_next
 			ld   hl, (_en_spr)
-			ld   de, 21
+			ld   de, SPR_SIZE
 			add  hl, de
 			ld   (_en_spr), hl
 			ld   a, (_enit)

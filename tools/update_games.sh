@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 [ $# -gt 0 ] || set -- games/*
 for g in "$@"; do
 	cp src/comp.sh src/comp.bat "$g/"
-	for f in assets.h churromain.c definitions.h engine.h mainloop.h scripting.h ult81.h zx81.h; do
+	for f in assets.h churromain.c definitions.h engine.h mainloop.h scripting.h ult81.h zx81.h zx81_wide.h; do
 		cp src/dev/$f "$g/dev/"
 	done
 	mkdir -p "$g/dev/system"

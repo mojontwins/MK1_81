@@ -551,5 +551,6 @@ END
 	return g
 
 
-print("%s" % ("%d FAILED" % failed if failed else "All right"))
-sys.exit(failed > 0)
+if __name__ == "__main__":
+	print("%s" % ("%d FAILED" % failed if failed else "All right"))
+	sys.exit(failed > 0)

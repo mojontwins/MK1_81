@@ -56,8 +56,12 @@ unsigned char sc_gpx, sc_gpy;
 				push hl
 				call _zx81_update               // Everything in its place, and in the margin
 				pop  hl
-				ld   a, (_cam_y)
-				add  a, TEXT_BOX_Y
+			#if ROOM_W == 8
+					ld   a, (_cam_y)
+					add  a, TEXT_BOX_Y
+			#else
+					ld   a, TEXT_BOX_Y
+			#endif
 				ld   (_tb_y), a
 				ld   c, 0x80                    // No bits yet
 				call tb_row
@@ -151,28 +155,30 @@ unsigned char sc_gpx, sc_gpy;
 
 		// The room again. The next zx81_update has what was under the sprites
 		#asm
-				xor  a
+			#if ROOM_W == 8
+					xor  a
 			.tb_redraw
-				push af
-				ld   e, a
-				ld   d, 0
-				ld   hl, _map_buff
-				add  hl, de
-				ld   c, (hl)
-				rrca
-				rrca
-				rrca
-				and  31
-				ld   d, a
-				ld   a, e
-				and  7
-				ld   e, a
-				ld   a, c
-				call draw_tile
-				pop  af
-				inc  a
-				cp   RTILES
-				jr   nz, tb_redraw
+					push af
+					ld   e, a
+					ld   d, 0
+					ld   hl, _map_buff
+					add  hl, de
+					ld   c, (hl)
+					rrca
+					rrca
+					rrca
+					and  31
+					ld   d, a
+					ld   a, e
+					and  7
+					ld   e, a
+					ld   a, c
+					call draw_tile
+					pop  af
+					inc  a
+					cp   RTILES
+					jr   nz, tb_redraw
+			#endif
 				call _zx81_update
 		#endasm
 	}

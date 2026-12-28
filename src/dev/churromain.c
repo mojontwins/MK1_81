@@ -13,6 +13,9 @@
 // Engine
 #include "ult81.h"
 #include "zx81.h"
+#if ROOM_W > 8
+	#include "zx81_wide.h"
+#endif
 #ifdef ENABLE_CUSTOM_FLICK
 	#include "custom_flick.h"
 #endif

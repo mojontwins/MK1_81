@@ -12,11 +12,13 @@
 
 unsigned char isrc;                     // +1 as soon as each picture ends
 unsigned char print_inv;                // 0 = as is, 128 = inverted
-unsigned char upd_n;
-unsigned char upd [UPD_MAX * 3];
 unsigned char hud_text [HUD_W];
-unsigned char hud_bg [HUD_W];
-unsigned int hud_adr;
+#if ROOM_W == 8
+	unsigned char upd_n;
+	unsigned char upd [UPD_MAX * 3];
+	unsigned char hud_bg [HUD_W];
+	unsigned int hud_adr;
+#endif
 
 #asm
 		defc D_FILE  = 0x400C
@@ -26,11 +28,16 @@ unsigned int hud_adr;
 
 		// Plain constants: 'ld hl, (expression)' would read memory
 		defc RB      = ROOM_BUFFER
+	#if ROOM_W == 8
+			defc SCR = RB + 1               // Full screens
+	#else
+			defc SCR = RB + 3 + 1
+	#endif
 		defc RROWS   = ROOM_ROWS
 		defc RTILES  = ROOM_TILES
 		defc HWIDTH  = HUD_W
 
-		defs 8                              // A row of tile 0 above the room, for ult81
+		defs ROOM_W                         // A row of tile 0 above the room, for ult81
 	._map_buff
 		defs RTILES
 
@@ -74,6 +81,7 @@ unsigned int hud_adr;
 		call 0x0292                          // Bottom margin: back to the game
 		jp   _disp_top
 
+#if ROOM_W == 8
 		// ----------------------------------------------------------------------------
 		// A = y, C = x (cells) -> HL = address. Uses A, DE.
 		// The only place where the layout of the buffer is known.
@@ -158,6 +166,7 @@ unsigned int hud_adr;
 		ldi
 		ldi
 		ret
+#endif
 
 		// A * 16 -> HL
 	.mul16
@@ -169,6 +178,7 @@ unsigned int hud_adr;
 		add  hl, hl
 		ret
 
+#if ROOM_W == 8
 		// Draw tile A at tile coordinates E = x, D = y
 	.draw_tile
 		push af
@@ -195,8 +205,11 @@ unsigned int hud_adr;
 		dec  hl                             // the $76 before the first visible row
 		ld   (D_FILE), hl
 		ret
+#endif
+
 #endasm
 
+#if ROOM_W == 8
 // Fill the room buffer with A, build row ends, forget sprites, scroll to top
 void __FASTCALL__ zx81_cls (unsigned char c) {
 	#asm
@@ -250,6 +263,7 @@ void zx81_forget (void) {
 		#endif
 	#endasm
 }
+#endif
 
 // Called once, in FAST mode, after zx81_cls
 void zx81_init (void) {
@@ -281,6 +295,7 @@ void __FASTCALL__ zx81_wait (unsigned char n) {
 	#endasm
 }
 
+#if ROOM_W == 8
 // One step of the display. Waits until STEP_FRAMES pictures have been shown since
 // the last call AND a picture has just ended, then draws everything in the margin.
 void zx81_update (void) {
@@ -548,6 +563,7 @@ void zx81_update (void) {
 		ld   (hl), c
 		ret
 #endasm
+#endif
 
 // Unpack room n_pant: tiles to map_buff, hotspot to hs_*, and enemies to enems as
 // type, vertical, mask, x, y, end (tiles). Those which are not there are not touched.
@@ -569,7 +585,7 @@ void zx81_unpack_room (void) {
 		.room_find_1
 			djnz room_find
 		.room_found
-			ld   hl, -8
+			ld   hl, -ROOM_W
 			ld   (ult_up), hl
 			ld   hl, _map_buff + RTILES
 			ld   (ult_end), hl
@@ -584,7 +600,11 @@ void zx81_unpack_room (void) {
 			ld   (_hs_t), a
 			or   a
 			jr   z, room_no_hotspot
-			ld   a, 0x20                    // x, 3
+		#if ROOM_W == 8
+				ld   a, 0x20                // x, 3
+		#else
+				ld   a, 0x10                // x, 4
+		#endif
 			call ult_bits
 			ld   (_hs_x), a
 			ld   a, 0x10                    // y, 4
@@ -621,9 +641,13 @@ void zx81_unpack_room (void) {
 			djnz room_enem
 			ret
 
-			// Type, vertical, mask, x, y, end: 3, 1, 2, 3, 4 and 4 bits
+			// Type, vertical, mask, x, y, end: 3, 1, 2, 3 (4 in wide rooms), 4 and 4 bits
 		.room_enem_marks
-			defb 0x20, 0x80, 0x40, 0x20, 0x10, 0x10
+		#if ROOM_W == 8
+				defb 0x20, 0x80, 0x40, 0x20, 0x10, 0x10
+		#else
+				defb 0x20, 0x80, 0x40, 0x10, 0x10, 0x10
+		#endif
 	#endasm
 }
 
@@ -640,6 +664,7 @@ void zx81_no_lock (void) {
 	#endasm
 }
 
+#if ROOM_W == 8
 // Draw map_buff, and get map_attr from it
 void zx81_draw_room (void) {
 	#asm
@@ -675,6 +700,7 @@ void zx81_draw_room (void) {
 			jr   nz, room_loop
 	#endasm
 }
+#endif
 
 // Show a full screen made by scr81
 void __FASTCALL__ zx81_screen (unsigned char *s) {
@@ -684,12 +710,12 @@ void __FASTCALL__ zx81_screen (unsigned char *s) {
 			call _zx81_cls                  // Row ends have to be there
 			ld   hl, -33
 			ld   (ult_up), hl
-			ld   hl, RB + 1 + 33 * 24
+			ld   hl, SCR + 33 * 24
 			ld   (ult_end), hl
 			ld   a, 2                       // 7 bits
 			ld   (ult_mark), a
 			pop  hl
-			ld   de, RB + 1
+			ld   de, SCR
 			call ult81_unpack
 	#endasm
 }

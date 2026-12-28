@@ -488,7 +488,8 @@ const char *const I18N_ES [][2] = {
 	// config.h
 	{"General", "General"},
 	{"Map dimensions in rooms", "Tamaño del mapa en pantallas"},
-	{"Room height in tiles, 6 to 16. Width is always 8.", "Alto de las pantallas en tiles, de 6 a 16. El ancho es siempre 8."},
+	{"Room height in tiles, 6 to 16", "Alto de las pantallas en tiles, de 6 a 16"},
+	{"Rooms wider than the screen, 15 or 16. If not defined, 8", "Pantallas más anchas que la tele, de 15 o 16. Si no se activa, 8"},
 	{"Initial room", "Pantalla inicial"},
 	{"Initial tile coordinates", "Coordenadas iniciales, en tiles"},
 	{"Max and starting life gauge", "Vida máxima e inicial"},

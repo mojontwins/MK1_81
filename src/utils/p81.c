@@ -41,6 +41,10 @@ int main (int argc, char **argv) {
 	code = read_file (argv [1], &size);
 	stack = argc > 4 ? atoi (argv [4]) : 192;
 	buf_size = 33 * config_value (argv [3], "ROOM_H") * 4 + 1;
+	if (config_default (argv [3], "ROOM_W", 8) != 8) {
+		buf_size = 2 * (33 * 24 + 1 + 3);
+	}
+
 	buf = 0x8000 - stack - buf_size;
 	end = 16514 + size;
 

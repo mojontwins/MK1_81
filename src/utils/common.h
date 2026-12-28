@@ -120,7 +120,8 @@ static const char *option (int argc, char **argv, const char *name) {
 }
 
 // Value of a #define in config.h
-static int config_value (const char *fn, const char *name) {
+// The number of a #define, or missing if it is not there. -1: it has to be there
+static int config_default (const char *fn, const char *name, int missing) {
 	int size, v, found = 0, value = 0;
 	char *d = (char *) read_file (fn, &size), *t = d, *l, *p, key [64];
 
@@ -141,11 +142,19 @@ static int config_value (const char *fn, const char *name) {
 	}
 
 	if (!found) {
-		die ("%s is not in %s", name, fn);
+		if (missing < 0) {
+			die ("%s is not in %s", name, fn);
+		}
+
+		value = missing;
 	}
 
 	free (d);
 	return value;
+}
+
+static int config_value (const char *fn, const char *name) {
+	return config_default (fn, name, -1);
 }
 
 // ----------------------------------------------------------------------------

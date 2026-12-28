@@ -20,9 +20,8 @@ static const char *help =
 	"             enemy TYPE X1 Y1 X2 Y2 [STEPS]   Starts at X1 Y1. STEPS per cell: 1, 2, 4\n"
 	"             object X Y | key X Y | refill X Y\n"
 	"             Tile coordinates.\n\n"
-	"MAP_W, MAP_H and ROOM_H are read from config.h.\n";
+	"MAP_W, MAP_H, ROOM_H, and room_w if it is there, are read from config.h.\n";
 
-#define ROOM_W    8
 #define MAX_ENEMS 3
 #define MAX_ROOMS 256
 #define T_LOCK    15
@@ -34,10 +33,10 @@ typedef struct {
 static Enemy enems [MAX_ROOMS][MAX_ENEMS];
 static int n_enems [MAX_ROOMS];
 static int hotspots [MAX_ROOMS][3];     // Type, x, y
-static int map_w, map_h, room_h, n_rooms;
+static int map_w, map_h, room_w, room_h, n_rooms;
 
 static void in_room (const char *where, int x, int y) {
-	if (x < 0 || x >= ROOM_W || y < 0 || y >= room_h) {
+	if (x < 0 || x >= room_w || y < 0 || y >= room_h) {
 		die ("%s: %d, %d is out of the room", where, x, y);
 	}
 }
@@ -148,8 +147,8 @@ static void enems_ene (const char *fn) {
 	byte *e = read_file (fn, &size), *r;
 	char where [300];
 
-	if (size < 261 || e [256] != map_w || e [257] != map_h || e [258] != ROOM_W || e [259] != room_h) {
-		die ("%s is not for %dx%d rooms of %dx%d tiles", fn, map_w, map_h, ROOM_W, room_h);
+	if (size < 261 || e [256] != map_w || e [257] != map_h || e [258] != room_w || e [259] != room_h) {
+		die ("%s is not for %dx%d rooms of %dx%d tiles", fn, map_w, map_h, room_w, room_h);
 	}
 
 	per = e [260];
@@ -320,9 +319,9 @@ static byte *read_apor (const char *fn, int *size) {
 
 	js_name = fn;
 	js = (char *) read_file (fn, &len);
-	max = n_rooms * ROOM_W * room_h;
+	max = n_rooms * room_w * room_h;
 	map = need (max);
-	row = need ((map_w * ROOM_W + 1) * sizeof *row);
+	row = need ((map_w * room_w + 1) * sizeof *row);
 
 	for (js_need ('{'), more = !js_is ('}'); more; more = js_more ()) {
 		js_string (key, sizeof key);
@@ -341,10 +340,10 @@ static byte *read_apor (const char *fn, int *size) {
 					js_need ('[');
 					if (!js_is (']')) {
 						do {
-							int i, k = js_list (row, map_w * ROOM_W);
+							int i, k = js_list (row, map_w * room_w);
 
 							for (i = 0; i < k; i ++, n ++) {
-								if (n < max && i < map_w * ROOM_W) {
+								if (n < max && i < map_w * room_w) {
 									map [n] = row [i] < 0 || row [i] > 255 ? 255 : row [i];
 								}
 							}
@@ -399,8 +398,8 @@ static byte *read_apor (const char *fn, int *size) {
 		}
 	}
 
-	if (w != map_w || h != map_h || sw != ROOM_W || sh != room_h) {
-		die ("%s has %dx%d rooms of %dx%d tiles, and config.h says %dx%d of %dx%d", fn, w, h, sw, sh, map_w, map_h, ROOM_W, room_h);
+	if (w != map_w || h != map_h || sw != room_w || sh != room_h) {
+		die ("%s has %dx%d rooms of %dx%d tiles, and config.h says %dx%d of %dx%d", fn, w, h, sw, sh, map_w, map_h, room_w, room_h);
 	}
 
 	free (row);
@@ -425,6 +424,15 @@ int main (int argc, char **argv) {
 	room_h = config_value (argv [5], "ROOM_H");
 	if (room_h < 6 || room_h > 16) {
 		die ("ROOM_H should be 6 to 16");
+	}
+
+	room_w = config_default (argv [5], "ROOM_W", 8);
+	if (room_w != 8 && room_w != 15 && room_w != 16) {
+		die ("ROOM_W should be 8, 15 or 16");
+	}
+
+	if (room_w * room_h > 255) {
+		die ("rooms can have 255 tiles at most");
 	}
 
 	n_rooms = map_w * map_h;
@@ -464,9 +472,9 @@ int main (int argc, char **argv) {
 		}
 	}
 
-	w = map_w * ROOM_W;
-	if (size != n_rooms * ROOM_W * room_h) {
-		die ("%s has %d tiles, expected %d (%d x %d)", argv [1], size, n_rooms * ROOM_W * room_h, w, map_h * room_h);
+	w = map_w * room_w;
+	if (size != n_rooms * room_w * room_h) {
+		die ("%s has %d tiles, expected %d (%d x %d)", argv [1], size, n_rooms * room_w * room_h, w, map_h * room_h);
 	}
 
 	for (i = 0; i < size; i ++) {
@@ -494,16 +502,16 @@ int main (int argc, char **argv) {
 	// Pack. A byte per room, its length, and then the rooms
 
 	data = need (n_rooms * 257);
-	cells = need (ROOM_W * room_h);
+	cells = need (room_w * room_h);
 	total = n_rooms;
 	for (n = 0; n < n_rooms; n ++) {
 		Bits b = { NULL, 0, 0 };
 
 		locks = 0;
 		for (y = 0; y < room_h; y ++) {
-			for (x = 0; x < ROOM_W; x ++) {
-				i = map [(n / map_w * room_h + y) * w + n % map_w * ROOM_W + x];
-				cells [y * ROOM_W + x] = i;
+			for (x = 0; x < room_w; x ++) {
+				i = map [(n / map_w * room_h + y) * w + n % map_w * room_w + x];
+				cells [y * room_w + x] = i;
 				locks += i == T_LOCK;
 			}
 		}
@@ -513,14 +521,14 @@ int main (int argc, char **argv) {
 		}
 
 		n_locks += locks;
-		ult81_pack (&b, cells, ROOM_W * room_h, ROOM_W, bits, 1);
+		ult81_pack (&b, cells, room_w * room_h, room_w, bits, 1);
 		snprintf (what, sizeof what, "room %d", n);
-		ult81_check (&b, 0, cells, ROOM_W * room_h, ROOM_W, bits, what);
+		ult81_check (&b, 0, cells, room_w * room_h, room_w, bits, what);
 
 		put_bits (&b, hotspots [n][0], 2);
 		n_hot [hotspots [n][0]] ++;
 		if (hotspots [n][0]) {
-			put_bits (&b, hotspots [n][1], 3);
+			put_bits (&b, hotspots [n][1], room_w == 8 ? 3 : 4);
 			put_bits (&b, hotspots [n][2], 4);
 		}
 
@@ -531,7 +539,7 @@ int main (int argc, char **argv) {
 			put_bits (&b, e->t, 3);
 			put_bits (&b, e->y1 != e->y2, 1);
 			put_bits (&b, e->mask, 2);
-			put_bits (&b, e->x1, 3);
+			put_bits (&b, e->x1, room_w == 8 ? 3 : 4);
 			put_bits (&b, e->y1, 4);
 			put_bits (&b, e->y1 != e->y2 ? e->y2 : e->x2, 4);
 		}

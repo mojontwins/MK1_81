@@ -14,7 +14,7 @@ cc -O3 -w -o $T/solve $T/solve.c $T/z80.c
 
 echo "The games have the engine in src/"
 for g in games/*; do
-	for f in comp.sh comp.bat dev/assets.h dev/churromain.c dev/definitions.h dev/engine.h dev/mainloop.h dev/scripting.h dev/ult81.h dev/zx81.h dev/system/mk81.cfg dev/system/mk81_crt0.asm; do
+	for f in comp.sh comp.bat dev/assets.h dev/churromain.c dev/definitions.h dev/engine.h dev/mainloop.h dev/scripting.h dev/ult81.h dev/zx81.h dev/zx81_wide.h dev/system/mk81.cfg dev/system/mk81_crt0.asm; do
 		cmp src/$f $g/$f || { echo "Run tools/update_games.sh"; exit 1; }
 	done
 done
@@ -36,6 +36,7 @@ tests/ene.py
 tests/grammar.py
 tests/test_core.py "$rom"
 tests/options.py "$rom"
+tests/wide.py "$rom"
 tests/manual.py "$rom"
 $T/solve "$rom" src
 $T/solve "$rom" games/lamp - O P M OM PM A
